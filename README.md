@@ -1,6 +1,13 @@
 # Mensagens
 
-Aplicacao de mensagens criada para estudar frontend, backend, banco de dados, autenticacao e comunicacao em tempo real.
+Aplicação de mensagens em tempo real: conversas diretas, grupos, pedidos de amizade e chamadas de voz e vídeo pelo navegador.
+
+Demo: https://frontend-beta-kohl-59.vercel.app/
+
+- **Back-end:** API REST em Node.js + Express + TypeScript, separada em rotas, controllers e serviços, com Prisma e PostgreSQL (Supabase).
+- **Tempo real:** mensagens novas entregues por Socket.IO; chamadas por WebRTC.
+- **Autenticação:** JWT + bcrypt.
+- **Deploy:** front-end na Vercel e API no Render.
 
 ## Stack atual
 
