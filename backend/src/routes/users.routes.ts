@@ -4,6 +4,7 @@ import multer from "multer";
 import {
   index,
   search,
+  unfriend,
   getProfile,
   updateProfile,
   uploadAvatar,
@@ -27,6 +28,7 @@ usersRoutes.use(authMiddleware);
 
 usersRoutes.get("/search", asyncHandler(search));
 usersRoutes.get("/", asyncHandler(index));
+usersRoutes.delete("/friends/:friendId", asyncHandler(unfriend));
 usersRoutes.get("/profile", asyncHandler(getProfile));
 usersRoutes.get("/profile/:id", asyncHandler(getProfile));
 usersRoutes.patch("/profile", asyncHandler(updateProfile));

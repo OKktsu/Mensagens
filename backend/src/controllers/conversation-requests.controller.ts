@@ -12,7 +12,7 @@ import { AppError } from "../utils/app-error.js";
 
 function getAuthenticatedUserId(request: Request) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   return request.userId;

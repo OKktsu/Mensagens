@@ -14,29 +14,18 @@ export function GroupCallBanner({
   const isVideo = callType === "video";
 
   return (
-    <div className="group-call-banner" role="alert">
-      <div className="banner-left flex items-center gap-3">
-        <span className="banner-pulse-dot" />
-        <span className="banner-icon flex items-center justify-center">
-          <span className="material-symbols-outlined text-[18px] text-purple-400">
-            {isVideo ? "videocam" : "call"}
-          </span>
+    <div className="group-call-banner" role="status">
+      <span className="material-symbols-outlined" aria-hidden="true">
+        {isVideo ? "videocam" : "call"}
+      </span>
+      <div>
+        <strong>Chamada de {isVideo ? "vídeo" : "voz"} em andamento</strong>
+        <span>
+          {initiatorName} começou, {participantCount} {participantCount > 1 ? "pessoas" : "pessoa"} na chamada
         </span>
-        <div className="banner-text">
-          <strong>Chamada de {isVideo ? "vídeo" : "voz"} em andamento</strong>
-          <span>
-            Iniciada por {initiatorName} • {participantCount} participante{participantCount > 1 ? "s" : ""}
-          </span>
-        </div>
       </div>
-
-      <button
-        type="button"
-        className="banner-join-btn"
-        onClick={onJoin}
-        aria-label="Entrar na chamada em grupo"
-      >
-        <span>Entrar</span>
+      <button type="button" className="btn" onClick={onJoin} aria-label="Entrar na chamada em grupo">
+        Entrar
       </button>
     </div>
   );

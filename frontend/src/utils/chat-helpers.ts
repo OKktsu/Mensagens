@@ -19,12 +19,6 @@ export function getConversationTitle(conversation: Conversation, currentUserId: 
   return otherMembers.map((m) => m.user.name.split(" ")[0]).join(", ");
 }
 
-export function getConversationInitial(conversation: Conversation, currentUserId: string): string {
-  const title = getConversationTitle(conversation, currentUserId);
-  return title.charAt(0).toUpperCase();
-}
-
-
 export function formatTime(dateString: string): string {
   return new Date(dateString).toLocaleTimeString("pt-BR", {
     hour: "2-digit",
@@ -51,6 +45,49 @@ export function formatDateDivider(dateString: string): string {
     month: "2-digit",
     year: "numeric",
   });
+}
+
+/** Data curta para listas: hora se for hoje, "Ontem", dia da semana ou dd/mm. */
+export function formatListTime(dateString: string): string {
+  const date = new Date(dateString);
+  const now = new Date();
+
+  if (isSameDay(date, now)) {
+    return formatTime(dateString);
+  }
+
+  const yesterday = new Date();
+  yesterday.setDate(now.getDate() - 1);
+  if (isSameDay(date, yesterday)) {
+    return "Ontem";
+  }
+
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return date.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    ...(sameYear ? {} : { year: "2-digit" }),
+  });
+}
+
+export function isGroupConversation(conversation?: Conversation | null): boolean {
+  return Boolean(conversation && (conversation.title || conversation.members.length > 2));
+}
+
+/** Momento da última mensagem. O updatedAt também muda ao fixar, por isso não serve para ordenar. */
+export function getLastActivity(conversation: Conversation): string {
+  return conversation.messages[0]?.createdAt ?? conversation.updatedAt;
+}
+
+export function getMessagePreview(message: {
+  content?: string | null;
+  type?: Message["type"];
+  fileName?: string | null;
+}): string {
+  if (message.type === "image") return "Foto";
+  if (message.type === "audio") return "Mensagem de voz";
+  if (message.type === "file") return message.fileName || "Arquivo";
+  return message.content || "Anexo";
 }
 
 export function isSameDay(date1: Date | string, date2: Date | string): boolean {
@@ -114,4 +151,7 @@ export function reconcileOptimisticMessage(
   return addMessageIfMissing(currentMessages, realMessage);
 }
 
-
+/** Troca letra por letra, para as posições continuarem iguais às do texto original. */
+export function withoutAccents(text: string) {
+  return text.replace(/[À-ÿ]/g, (letter) => letter.normalize("NFD")[0]).toLowerCase();
+}

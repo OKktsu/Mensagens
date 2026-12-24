@@ -193,6 +193,7 @@ export function useWebRTCCall(
   const durationTimerRef = useRef<number | null>(null);
   const durationCountRef = useRef<number>(0);
   const callStartTimeRef = useRef<Date | null>(null);
+  const isCallerRef = useRef(false);
   const onCallLoggedRef = useRef(onCallLogged);
   onCallLoggedRef.current = onCallLogged;
 
@@ -236,6 +237,12 @@ export function useWebRTCCall(
       status: "completed" | "missed" | "rejected",
     ) => {
       if (!token) return;
+
+      // Só quem ligou grava a chamada; o outro lado apenas atualiza a lista.
+      if (!isCallerRef.current) {
+        window.setTimeout(() => onCallLoggedRef.current?.(), 1500);
+        return;
+      }
 
       const duration = status === "completed" ? durationCountRef.current : 0;
       const startedAt = callStartTimeRef.current ? callStartTimeRef.current.toISOString() : new Date().toISOString();
@@ -310,6 +317,7 @@ export function useWebRTCCall(
         setCallError("");
         cleanupCall();
 
+        isCallerRef.current = true;
         callStartTimeRef.current = new Date();
 
         // 1. ABRE A TELA DE CHAMADA INSTANTANEAMENTE
@@ -696,6 +704,7 @@ export function useWebRTCCall(
         offer: payload.offer,
         callType: payload.callType ?? "audio",
       });
+      isCallerRef.current = false;
       setCallState("incoming");
       startIncomingRingtone();
     };

@@ -1,3 +1,4 @@
+import { Avatar } from "../../common/Avatar";
 import type { Conversation, User } from "../../../services/api";
 
 type DetailsMembersListProps = {
@@ -18,7 +19,6 @@ export function DetailsMembersList({
       {members.map((member) => {
         const u = member.user;
         const isOnline = Boolean(onlineUserIds?.has(u.id));
-        const initial = u.name ? u.name.slice(0, 2).toUpperCase() : "U";
         const role = (member as { role?: string }).role;
 
         return (
@@ -31,24 +31,12 @@ export function DetailsMembersList({
             title={`Ver perfil de ${u.name}`}
           >
             <div className="details-member-left">
-              <div className="details-member-avatar-wrap">
-                {u.avatarUrl ? (
-                  <img src={u.avatarUrl} alt={u.name} className="details-member-avatar-img" />
-                ) : (
-                  <div
-                    className="details-member-avatar-fallback"
-                    style={{ backgroundColor: u.bannerColor || "#7c3aed" }}
-                  >
-                    {initial}
-                  </div>
-                )}
-                <span className={`details-presence-dot small ${isOnline ? "online" : "offline"}`} />
-              </div>
+              <Avatar name={u.name} src={u.avatarUrl} isOnline={isOnline} size="normal" />
 
               <div className="details-member-info">
                 <strong className="details-member-name">{u.name}</strong>
                 <span className="details-member-email">
-                  {u.email ? `@${u.email.split("@")[0]}` : "membro"}
+                  {u.email}
                 </span>
               </div>
             </div>

@@ -6,9 +6,14 @@ import type {
   SearchUserResult,
 } from "../../services/api";
 import { searchGlobal } from "../../services/api";
-import { formatTime } from "../../utils/chat-helpers";
+import { formatListTime, withoutAccents } from "../../utils/chat-helpers";
+import { Avatar } from "../common/Avatar";
+
+/** Por onde a busca começa: tudo, só pessoas (nova conversa) ou dentro da conversa aberta. */
+export type SearchStart = "all" | "conversation";
 
 type GlobalSearchModalProps = {
+  startWith?: SearchStart;
   isOpen: boolean;
   onClose: () => void;
   token?: string | null;
@@ -17,16 +22,16 @@ type GlobalSearchModalProps = {
   onSelectUser?: (user: { id: string; name: string; email: string }) => void;
   onOpenCreateGroup?: () => void;
   onOpenProfileSettings?: () => void;
-  onOpenFriendRequests?: () => void;
+  onOpenFriends?: () => void;
   activeConversationId?: string | null;
   onlineUserIds?: Set<string>;
 };
 
-const CATEGORIES: Array<{ id: SearchCategory; label: string; icon: string; prefix?: string }> = [
-  { id: "all", label: "Tudo", icon: "bolt" },
-  { id: "conversations", label: "Squads & Canais", icon: "tag", prefix: "#" },
-  { id: "users", label: "Pessoas", icon: "person", prefix: "@" },
-  { id: "messages", label: "Mensagens", icon: "chat", prefix: "!" },
+const CATEGORIES: Array<{ id: SearchCategory; label: string; icon: string }> = [
+  { id: "all", label: "Tudo", icon: "search" },
+  { id: "conversations", label: "Conversas", icon: "forum" },
+  { id: "users", label: "Pessoas", icon: "person" },
+  { id: "messages", label: "Mensagens", icon: "chat" },
   { id: "media", label: "Mídias", icon: "photo_library" },
   { id: "links", label: "Links", icon: "link" },
   { id: "files", label: "Arquivos", icon: "description" },
@@ -37,28 +42,32 @@ function highlightText(text: string, query: string) {
   const cleanQuery = query.replace(/^[@#!]/, "").trim();
   if (!cleanQuery) return text;
 
-  const escaped = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const regex = new RegExp(`(${escaped})`, "gi");
-  const parts = text.split(regex);
+  const target = withoutAccents(cleanQuery);
+  const plainText = withoutAccents(text);
+  const parts = [];
+  let from = 0;
 
-  return parts.map((part, i) =>
-    regex.test(part) ? (
-      <mark key={i} className="search-highlight">
-        {part}
-      </mark>
-    ) : (
-      part
-    ),
-  );
+  for (let at = plainText.indexOf(target); at !== -1; at = plainText.indexOf(target, from)) {
+    parts.push(
+      text.slice(from, at),
+      <mark key={at} className="search-highlight">
+        {text.slice(at, at + target.length)}
+      </mark>,
+    );
+    from = at + target.length;
+  }
+
+  return [...parts, text.slice(from)];
 }
 
 type UnifiedItem =
-  | { type: "action"; id: string; title: string; subtitle: string; icon: string; shortcut?: string; onAction: () => void }
+  | { type: "action"; id: string; title: string; subtitle: string; icon: string; onAction: () => void }
   | { type: "conversation"; id: string; data: SearchConversationResult }
   | { type: "user"; id: string; data: SearchUserResult }
   | { type: "message"; id: string; data: SearchMessageResult };
 
 export function GlobalSearchModal({
+  startWith = "all",
   isOpen,
   onClose,
   token,
@@ -67,7 +76,7 @@ export function GlobalSearchModal({
   onSelectUser,
   onOpenCreateGroup,
   onOpenProfileSettings,
-  onOpenFriendRequests,
+  onOpenFriends,
   activeConversationId,
   onlineUserIds,
 }: GlobalSearchModalProps) {
@@ -92,17 +101,15 @@ export function GlobalSearchModal({
       title: string;
       subtitle: string;
       icon: string;
-      shortcut?: string;
       keywords: string[];
       onAction: () => void;
     }> = [
       {
         id: "create-group",
-        title: "Criar Novo Grupo / Squad",
-        subtitle: "Criar uma sala em grupo com múltiplos amigos",
+        title: "Novo grupo",
+        subtitle: "Junte seus amigos numa conversa só",
         icon: "group_add",
-        shortcut: "G",
-        keywords: ["criar", "novo", "grupo", "squad", "sala", "canal"],
+        keywords: ["criar", "novo", "grupo"],
         onAction: () => {
           onClose();
           onOpenCreateGroup?.();
@@ -110,10 +117,9 @@ export function GlobalSearchModal({
       },
       {
         id: "edit-profile",
-        title: "Editar Meu Perfil",
-        subtitle: "Alterar avatar, banner, bio e status personalizado",
+        title: "Editar perfil",
+        subtitle: "Foto, capa, bio e status",
         icon: "account_circle",
-        shortcut: "P",
         keywords: ["perfil", "editar", "foto", "banner", "status", "bio", "conta"],
         onAction: () => {
           onClose();
@@ -121,17 +127,17 @@ export function GlobalSearchModal({
         },
       },
       {
-        id: "friend-requests",
-        title: "Pedidos de amizade",
-        subtitle: "Ver convites recebidos e enviados",
+        id: "friends",
+        title: "Adicionar amigo",
+        subtitle: "Pedidos recebidos, enviados e sua lista",
         icon: "person_add",
-        shortcut: "A",
         keywords: ["amigos", "pedido", "convite", "adicionar", "contato"],
         onAction: () => {
           onClose();
-          onOpenFriendRequests?.();
+          onOpenFriends?.();
         },
-      },    ];
+      },
+    ];
 
     if (!query.trim()) {
       return list;
@@ -142,7 +148,7 @@ export function GlobalSearchModal({
       act.title.toLowerCase().includes(clean) ||
       act.keywords.some((k) => k.includes(clean))
     );
-  }, [query, onClose, onOpenCreateGroup, onOpenProfileSettings, onOpenFriendRequests]);
+  }, [query, onClose, onOpenCreateGroup, onOpenProfileSettings, onOpenFriends]);
 
   // Lista unificada para navegação por teclado (↑ ↓ Enter)
   const unifiedItems = useMemo<UnifiedItem[]>(() => {
@@ -157,13 +163,12 @@ export function GlobalSearchModal({
           title: act.title,
           subtitle: act.subtitle,
           icon: act.icon,
-          shortcut: act.shortcut,
           onAction: act.onAction,
         });
       }
     }
 
-    // Conversas / Squads
+    // Conversas
     if (category === "all" || category === "conversations") {
       for (const c of conversations) {
         list.push({ type: "conversation", id: `conv-${c.id}`, data: c });
@@ -191,8 +196,8 @@ export function GlobalSearchModal({
   useEffect(() => {
     if (isOpen) {
       setQuery("");
-      setCategory("all");
-      setInActiveConvOnly(false);
+      setCategory(startWith === "conversation" ? "messages" : "all");
+      setInActiveConvOnly(startWith === "conversation" && Boolean(activeConversationId));
       setSelectedIndex(0);
       setLoading(true);
 
@@ -330,11 +335,13 @@ export function GlobalSearchModal({
 
   if (!isOpen) return null;
 
-  // Detecta prefixo ativo para renderizar badge visual
-  let activePrefix = "";
-  if (query.startsWith("@")) activePrefix = "@ Pessoas";
-  else if (query.startsWith("#")) activePrefix = "# Squads";
-  else if (query.startsWith("!")) activePrefix = "! Mensagens";
+  const placeholder =
+    category === "users"
+      ? "Nome ou e-mail da pessoa"
+      : inActiveConvOnly
+        ? "Buscar nesta conversa"
+        : "Buscar pessoa ou mensagem";
+  const isWaitingForScopedQuery = inActiveConvOnly && !query.trim();
 
   let currentIndexTracker = 0;
 
@@ -344,20 +351,15 @@ export function GlobalSearchModal({
         {/* BARRA DE BUSCA PRINCIPAL */}
         <div className="search-input-box">
           <span className="search-input-icon flex items-center justify-center">
-            <span className="material-symbols-outlined text-[19px]">search</span>
+            <span className="material-symbols-outlined">search</span>
           </span>
-
-          {activePrefix && (
-            <span className="search-active-prefix-badge">
-              {activePrefix}
-            </span>
-          )}
 
           <input
             ref={inputRef}
             type="text"
             className="search-main-input"
-            placeholder="Buscar conversas, mensagens, @pessoas, #squads... (↑↓ navegar)"
+            placeholder={placeholder}
+            aria-label={placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -371,11 +373,11 @@ export function GlobalSearchModal({
               onClick={() => setQuery("")}
               title="Limpar busca"
             >
-              <span className="material-symbols-outlined text-[16px]">close</span>
+              <span className="material-symbols-outlined">close</span>
             </button>
           )}
 
-          <span className="search-kbd-badge">ESC</span>
+          <button type="button" className="search-close-btn" onClick={onClose}>Fechar</button>
         </div>
 
         {/* ABAS DE CATEGORIAS */}
@@ -388,9 +390,8 @@ export function GlobalSearchModal({
                 className={`search-tab-pill ${category === cat.id ? "active" : ""}`}
                 onClick={() => setCategory(cat.id)}
               >
-                <span className="material-symbols-outlined text-[15px]">{cat.icon}</span>
+                <span className="material-symbols-outlined">{cat.icon}</span>
                 <span className="tab-label">{cat.label}</span>
-                {cat.prefix && <span className="tab-prefix-hint">{cat.prefix}</span>}
               </button>
             ))}
           </div>
@@ -425,13 +426,21 @@ export function GlobalSearchModal({
             </div>
           )}
 
+          {isWaitingForScopedQuery && !loading && (
+            <div className="search-empty-state">
+              <span className="material-symbols-outlined text-4xl text-zinc-500 mb-2">manage_search</span>
+              <p className="empty-title">Buscar nesta conversa</p>
+              <p className="empty-desc">Digite uma palavra para achar mensagens, links e arquivos daqui.</p>
+            </div>
+          )}
+
           {/* ESTADO VAZIO: NENHUM RESULTADO */}
           {query.trim() && !loading && unifiedItems.length === 0 && (
             <div className="search-empty-state">
               <span className="material-symbols-outlined text-4xl text-zinc-500 mb-2">search_off</span>
               <p className="empty-title">Nenhum resultado encontrado</p>
               <p className="empty-desc">
-                Não encontramos correspondências para "<strong>{query}</strong>". Tente usar termos mais curtos ou use <code>@</code> para pessoas e <code>#</code> para squads.
+                Nada para "<strong>{query}</strong>". Confira a escrita ou tente uma palavra mais curta.
               </p>
             </div>
           )}
@@ -441,8 +450,8 @@ export function GlobalSearchModal({
             <div className="search-section">
               <div className="search-section-header">
                 <span className="section-title flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[14px] text-purple-400">bolt</span>
-                  <span>Ações Rápidas</span>
+                  <span className="material-symbols-outlined text-purple-400">bolt</span>
+                  <span>Atalhos</span>
                 </span>
               </div>
               <div className="search-section-items">
@@ -460,20 +469,16 @@ export function GlobalSearchModal({
                         title: act.title,
                         subtitle: act.subtitle,
                         icon: act.icon,
-                        shortcut: act.shortcut,
-                        onAction: act.onAction,
+                                      onAction: act.onAction,
                       })}
                     >
                       <div className="search-item-avatar action-icon flex items-center justify-center">
-                        <span className="material-symbols-outlined text-[18px] text-purple-400">{act.icon}</span>
+                        <span className="material-symbols-outlined text-purple-400">{act.icon}</span>
                       </div>
                       <div className="search-item-info">
                         <strong className="search-item-title">{highlightText(act.title, query)}</strong>
                         <span className="search-item-sub">{act.subtitle}</span>
                       </div>
-                      {act.shortcut && (
-                        <span className="search-item-kbd-hint"><kbd>{act.shortcut}</kbd></span>
-                      )}
                     </div>
                   );
                 })}
@@ -481,16 +486,16 @@ export function GlobalSearchModal({
             </div>
           )}
 
-          {/* 2. SEÇÃO DE CONVERSAS / SQUADS */}
+          {/* 2. SEÇÃO DE CONVERSAS */}
           {(category === "all" || category === "conversations") && conversations.length > 0 && (
             <div className="search-section">
               <div className="search-section-header">
                 <span className="section-title flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[14px] text-cyan-400">
+                  <span className="material-symbols-outlined text-cyan-400">
                     {query.trim() ? "forum" : "schedule"}
                   </span>
                   <span>
-                    {!query.trim() ? "Conversas Recentes (Quick Switcher)" : `Squads & Conversas (${conversations.length})`}
+                    {!query.trim() ? "Conversas recentes" : "Conversas"}
                   </span>
                 </span>
               </div>
@@ -506,30 +511,20 @@ export function GlobalSearchModal({
                       onClick={() => handleExecuteItem({ type: "conversation", id: `conv-${conv.id}`, data: conv })}
                     >
                       <div className="search-item-avatar-wrap">
-                        {conv.avatarUrl ? (
-                          <img src={conv.avatarUrl} alt={conv.title} className="search-item-avatar-img" />
-                        ) : (
-                          <div className={`search-item-avatar ${conv.isGroup ? "group-avatar" : "user-avatar"}`}>
-                            {conv.isGroup ? (
-                              <span className="material-symbols-outlined text-[18px]">group</span>
-                            ) : (
-                              conv.title.slice(0, 2).toUpperCase()
-                            )}
-                          </div>
-                        )}
+                        <Avatar name={conv.title} src={conv.avatarUrl} isGroup={conv.isGroup} size="normal" />
                       </div>
 
                       <div className="search-item-info">
                         <div className="search-item-top">
                           <strong className="search-item-title">{highlightText(conv.title, query)}</strong>
                           {conv.isGroup && (
-                            <span className="search-item-chip">{conv.memberCount} membros</span>
+                            <span className="search-item-chip">{conv.memberCount} pessoas</span>
                           )}
-                          <span className="search-item-time">{formatTime(conv.updatedAt)}</span>
+                          <span className="search-item-time">{formatListTime(conv.updatedAt)}</span>
                         </div>
                         <span className="search-item-sub">
                           {conv.lastMessage ? (
-                            `${conv.lastMessage.senderName}: ${conv.lastMessage.type === "image" ? "📷 Foto" : conv.lastMessage.type === "file" ? "📄 Arquivo" : conv.lastMessage.content}`
+                            `${conv.lastMessage.senderName}: ${conv.lastMessage.type === "image" ? "Foto" : conv.lastMessage.type === "file" ? "Arquivo" : conv.lastMessage.content}`
                           ) : (
                             "Nenhuma mensagem ainda"
                           )}
@@ -537,8 +532,8 @@ export function GlobalSearchModal({
                       </div>
 
                       <span className="action-hint flex items-center gap-1">
-                        <span>Pular</span>
-                        <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+                        <span>Abrir</span>
+                        <span className="material-symbols-outlined">arrow_forward</span>
                       </span>
                     </div>
                   );
@@ -552,8 +547,8 @@ export function GlobalSearchModal({
             <div className="search-section">
               <div className="search-section-header">
                 <span className="section-title flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[14px] text-purple-400">person</span>
-                  <span>Pessoas ({users.length})</span>
+                  <span className="material-symbols-outlined text-purple-400">person</span>
+                  <span>Pessoas</span>
                 </span>
               </div>
               <div className="search-section-items">
@@ -570,14 +565,7 @@ export function GlobalSearchModal({
                       onClick={() => handleExecuteItem({ type: "user", id: `user-${user.id}`, data: user })}
                     >
                       <div className="search-item-avatar-wrap">
-                        {user.avatarUrl ? (
-                          <img src={user.avatarUrl} alt={user.name} className="search-item-avatar-img" />
-                        ) : (
-                          <div className="search-item-avatar user-avatar">
-                            {user.name.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
-                        <span className={`search-presence-dot ${isOnline ? "online" : "offline"}`} />
+                        <Avatar name={user.name} src={user.avatarUrl} isOnline={isOnline} size="normal" />
                       </div>
 
                       <div className="search-item-info">
@@ -603,7 +591,7 @@ export function GlobalSearchModal({
                                 ? "Pedido enviado"
                                 : "Adicionar"}
                         </span>
-                        <span className="material-symbols-outlined text-[14px]">
+                        <span className="material-symbols-outlined">
                           {user.relationship === "FRIEND" ? "arrow_forward" : "person_add"}
                         </span>
                       </span>
@@ -619,10 +607,10 @@ export function GlobalSearchModal({
             <div className="search-section">
               <div className="search-section-header">
                 <span className="section-title flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[14px] text-amber-400">
+                  <span className="material-symbols-outlined text-amber-400">
                     {category === "media" ? "photo_library" : category === "files" ? "description" : category === "links" ? "link" : "chat"}
                   </span>
-                  <span>Mensagens & Anexos ({messages.length})</span>
+                  <span>Mensagens</span>
                 </span>
               </div>
               <div className="search-section-items">
@@ -641,25 +629,25 @@ export function GlobalSearchModal({
                           <strong className="msg-sender-name">{msg.sender.name}</strong>
                           <span className="msg-conv-tag">em {msg.conversationTitle}</span>
                         </div>
-                        <time className="msg-time">{formatTime(msg.createdAt)}</time>
+                        <time className="msg-time">{formatListTime(msg.createdAt)}</time>
                       </div>
 
                       <div className="msg-result-snippet">
                         {msg.type === "image" && (
                           <span className="media-badge flex items-center gap-1">
-                            <span className="material-symbols-outlined text-[13px]">image</span>
+                            <span className="material-symbols-outlined">image</span>
                             <span>Foto</span>
                           </span>
                         )}
                         {msg.type === "file" && (
                           <span className="media-badge flex items-center gap-1">
-                            <span className="material-symbols-outlined text-[13px]">description</span>
+                            <span className="material-symbols-outlined">description</span>
                             <span>{msg.fileName || "Arquivo"}</span>
                           </span>
                         )}
                         {msg.type === "audio" && (
                           <span className="media-badge flex items-center gap-1">
-                            <span className="material-symbols-outlined text-[13px]">mic</span>
+                            <span className="material-symbols-outlined">mic</span>
                             <span>Áudio</span>
                           </span>
                         )}
@@ -672,17 +660,6 @@ export function GlobalSearchModal({
             </div>
           )}
         </div>
-
-        {/* RODAPÉ DO MODAL COM ATALHOS */}
-        <footer className="search-modal-footer">
-          <div className="footer-shortcuts">
-            <span><kbd>↑</kbd> <kbd>↓</kbd> Navegar</span>
-            <span><kbd>↵</kbd> Selecionar</span>
-            <span><kbd>TAB</kbd> Categorias</span>
-            <span><kbd>ESC</kbd> Fechar</span>
-          </div>
-          <span className="footer-branding">PulseChat Command Palette</span>
-        </footer>
       </div>
     </div>
   );

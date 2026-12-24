@@ -1,4 +1,6 @@
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
+import { ATMOSPHERES, setAtmosphere, useAtmosphere } from "../../utils/atmosphere";
+import { Brand } from "../common/Brand";
 
 type AuthMode = "login" | "register";
 
@@ -17,11 +19,23 @@ export function AuthScreen({
   onRegister,
   onClearError,
 }: AuthScreenProps) {
+  const atmosphere = useAtmosphere();
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isTakingLong, setIsTakingLong] = useState(false);
+
+  // O servidor gratuito dorme sem uso e leva até um minuto para voltar; melhor avisar do que parecer travado.
+  useEffect(() => {
+    if (!isLoading) {
+      setIsTakingLong(false);
+      return;
+    }
+    const timer = setTimeout(() => setIsTakingLong(true), 4000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,222 +53,108 @@ export function AuthScreen({
     setAuthMode(authMode === "login" ? "register" : "login");
   }
 
+  const isLogin = authMode === "login";
+
   return (
-    <div className="pulse-auth-root">
-      {/* 1. ATMOSFERA E CENÁRIO 3D */}
-      <div className="pulse-auth-bg" aria-hidden="true">
-        <img
-          alt="PulseChat Dynamic Sonic Waves"
-          className="pulse-auth-bg-img"
-          src="/bg-mesh.png"
-          onError={(e) => {
-            (e.target as HTMLImageElement).src =
-              "https://lh3.googleusercontent.com/aida/AEtjO1VytIphcKLjPD0xJkj7ZWP4XxBVRjT_p987UXdIpSNaQ4snK-9oh0mkDUjwvpzzGwjXEsJ5t8xx-sK1IZ4nClRZiLPQ1A2dxsnCxPHsvg29zs9vBPeJfHeB0nSvtmNHN2YeyYpc6nHv7ZiFkx-L_sOJoV3EzNw7twwWMVwWoRQ7DazrwbcBxBXWJ4MszITuWeq4pMW30_7I6ZhK1BJ4K0UBcg-x0xPioS10GbVSPsXrOpbX5XVXsH7bNeg";
-          }}
-        />
-        <div className="pulse-auth-bg-mesh" />
-        <div className="pulse-auth-bg-vignette" />
-      </div>
-
-      {/* 2. CABEÇALHO DA MARCA */}
-      <header className="pulse-auth-header">
-        <div className="pulse-auth-logo">
-          <div className="pulse-auth-logo-badge">
-            <div className="pulse-auth-logo-inner">
-              <svg
-                width="20"
-                height="20"
-                style={{ width: "20px", height: "20px", color: "#a78bfa" }}
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2.2"
-                viewBox="0 0 24 24"
+    <main className="login">
+      <section className="login-scene">
+        <h1><Brand /></h1>
+        <div className="login-lines">
+          <p>Partiu praia amanhã?</p>
+          <p className="is-reply">Só se você levar o guarda-sol!</p>
+        </div>
+        <div className="login-moods">
+          <span id="login-moods-label">Escolha a atmosfera</span>
+          <div role="group" aria-labelledby="login-moods-label">
+            {ATMOSPHERES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={item.name}
+                aria-pressed={item.id === atmosphere}
+                title={item.name}
+                onClick={() => setAtmosphere(item.id)}
               >
-                <path d="M12 3v18" />
-                <path d="M17 7v10" />
-                <path d="M7 9v6" />
-                <path d="M21 11v2" />
-                <path d="M3 11v2" />
-              </svg>
-            </div>
-          </div>
-          <div className="pulse-auth-logo-title">
-            Pulse<span>Chat</span>
+                <i data-atmosphere={item.id} />
+              </button>
+            ))}
           </div>
         </div>
+      </section>
 
-        <div className="pulse-auth-status-pill">
-          <span className="pulse-auth-status-dot" />
-          <span>Chat, grupos e chamadas</span>
-        </div>
-      </header>
+      <section className="login-form-panel">
+        <h2>{isLogin ? "Entre na conversa" : "Crie sua conta"}</h2>
+        <p className="login-sub">
+          {isLogin
+            ? "Mensagens, grupos e chamadas com seus amigos."
+            : "Leva menos de um minuto: nome, e-mail e senha."}
+        </p>
 
-      {/* 3. CARD CENTRAL DUAL SPLIT */}
-      <main className="pulse-auth-main">
-        <div className="pulse-auth-card">
-          <div className="pulse-auth-card-topline" />
+        <form onSubmit={handleSubmit}>
+          {!isLogin && (
+            <label>
+              Nome
+              <input
+                autoComplete="name"
+                placeholder="Seu nome ou apelido"
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+          )}
 
-          <div className="pulse-auth-card-grid">
-            {/* COLUNA ESQUERDA: FORMULÁRIO */}
-            <section>
-              <h1 className="pulse-auth-title">
-                {authMode === "login" ? "E aí, de volta na área?" : "Crie seu perfil no Pulse"}
-              </h1>
-              <p className="pulse-auth-desc">
-                {authMode === "login"
-                  ? "Seus squads e conversas estão te esperando."
-                  : "Conecte-se em tempo real aos seus squads e canais de voz."}
-              </p>
+          <label>
+            E-mail
+            <input
+              type="email"
+              autoComplete="email"
+              placeholder="voce@exemplo.com"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
 
-              <form className="pulse-auth-form" onSubmit={handleSubmit}>
-                {authMode === "register" && (
-                  <div className="pulse-auth-field">
-                    <label className="pulse-auth-label" htmlFor="name">
-                      <span>Nome Completo</span>
-                      <span className="req">*</span>
-                    </label>
-                    <div className="pulse-auth-input-wrap">
-                      <input
-                        className="pulse-auth-input"
-                        id="name"
-                        placeholder="Seu nome ou apelido"
-                        required
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div className="pulse-auth-field">
-                  <label className="pulse-auth-label" htmlFor="email">
-                    <span>E-mail</span>
-                    <span className="req">*</span>
-                  </label>
-                  <div className="pulse-auth-input-wrap">
-                    <input
-                      className="pulse-auth-input"
-                      id="email"
-                      placeholder="email@exemplo.com"
-                      required
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="pulse-auth-field">
-                  <div className="pulse-auth-label">
-                    <span>
-                      Sua Senha <span className="req">*</span>
-                    </span>
-                  </div>
-                  <div className="pulse-auth-input-wrap">
-                    <input
-                      className="pulse-auth-input has-eye"
-                      id="password"
-                      placeholder="••••••••••••"
-                      required
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                    />
-                    <button
-                      aria-label="Mostrar ou ocultar senha"
-                      className="pulse-auth-eye-btn"
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                        {showPassword ? "visibility_off" : "visibility"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {error && (
-                  <div className="pulse-auth-error-banner">
-                    <span className="material-symbols-outlined" style={{ fontSize: "16px", color: "#f87171" }}>
-                      error
-                    </span>
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                <button className="pulse-auth-submit-btn" disabled={isLoading} type="submit">
-                  {isLoading ? (
-                    <span>Processando...</span>
-                  ) : (
-                    <>
-                      <span>{authMode === "login" ? "Entrar no PulseChat" : "Criar Conta no Pulse"}</span>
-                      <svg
-                        width="16"
-                        height="16"
-                        style={{ width: "16px", height: "16px", color: "#e0e7ff" }}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          d="M14 5l7 7m0 0l-7 7m7-7H3"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2.2"
-                        />
-                      </svg>
-                    </>
-                  )}
-                </button>
-              </form>
-
-              <div className="pulse-auth-switch-text">
-                {authMode === "login" ? (
-                  <>
-                    Ainda não tem conta?
-                    <button className="pulse-auth-switch-link" type="button" onClick={toggleMode}>
-                      Crie uma agora
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    Já tem uma conta?
-                    <button className="pulse-auth-switch-link" type="button" onClick={toggleMode}>
-                      Fazer login
-                    </button>
-                  </>
-                )}
-              </div>
-            </section>
-
-            {/* DIVISOR VERTICAL */}
-            <div className="pulse-auth-divider" />
-
-            {/* COLUNA DIREITA: O QUE DÁ PARA FAZER */}
-            <section className="pulse-auth-qr-section">
-              <h2 className="pulse-auth-qr-title">Tudo num lugar só</h2>
-              <ul className="pulse-auth-features">
-                <li>
-                  <span className="material-symbols-outlined">bolt</span>
-                  Mensagens em tempo real
-                </li>
-                <li>
-                  <span className="material-symbols-outlined">groups</span>
-                  Grupos com seus amigos
-                </li>
-                <li>
-                  <span className="material-symbols-outlined">videocam</span>
-                  Chamadas de voz e vídeo
-                </li>
-              </ul>
-            </section>
+          <div className="login-password">
+            <label htmlFor="password">Senha</label>
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Esconder senha" : "Mostrar senha"}
+              onClick={() => setShowPassword(!showPassword)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {showPassword ? "visibility_off" : "visibility"}
+              </span>
+            </button>
           </div>
-        </div>
-      </main>
 
-    </div>
+          {error && <p className="friend-error" role="alert">{error}</p>}
+
+          <button className="btn btn-main login-submit" disabled={isLoading} type="submit">
+            {isLoading ? (isLogin ? "Entrando..." : "Criando conta...") : isLogin ? "Entrar" : "Criar conta"}
+          </button>
+
+          {isTakingLong && (
+            <p className="login-waking" role="status">
+              O servidor pode estar ligando agora. No primeiro acesso isso leva até um minuto.
+            </p>
+          )}
+        </form>
+
+        <p className="login-switch">
+          {isLogin ? "Ainda não tem conta?" : "Já tem uma conta?"}
+          <button type="button" onClick={toggleMode}>{isLogin ? "Criar conta" : "Entrar"}</button>
+        </p>
+      </section>
+    </main>
   );
 }

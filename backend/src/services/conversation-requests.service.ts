@@ -3,6 +3,7 @@ import { ConversationRequestStatus } from "@prisma/client";
 import { prisma } from "../database/prisma.js";
 import {
   emitConversationRequestReceived,
+  emitConversationsChanged,
   emitFriendshipCreated,
 } from "../realtime/socket.js";
 import { findOrCreateDirectConversation } from "./conversations.service.js";
@@ -54,7 +55,7 @@ async function expirePendingRequests() {
 
 export async function createConversationRequest(senderId: string, receiverId: string) {
   if (senderId === receiverId) {
-    throw new AppError("Nao e possivel enviar um pedido para voce mesmo.");
+    throw new AppError("Não é possível enviar um pedido para você mesmo.");
   }
 
   await expirePendingRequests();
@@ -77,15 +78,15 @@ export async function createConversationRequest(senderId: string, receiverId: st
   ]);
 
   if (!receiver) {
-    throw new AppError("Usuario nao encontrado.", 404);
+    throw new AppError("Usuário não encontrado.", 404);
   }
 
   if (friendship) {
-    throw new AppError("Essa pessoa ja esta na sua lista de amigos.", 409);
+    throw new AppError("Essa pessoa já está na sua lista de amigos.", 409);
   }
 
   if (pendingRequest) {
-    throw new AppError("Ja existe um pedido pendente entre voces.", 409);
+    throw new AppError("Já existe um pedido pendente entre vocês.", 409);
   }
 
   const conversationRequest = await prisma.conversationRequest.create({
@@ -144,7 +145,7 @@ export async function acceptConversationRequest(requestId: string, receiverId: s
     });
 
     if (!conversationRequest) {
-      throw new AppError("Pedido pendente nao encontrado.", 404);
+      throw new AppError("Pedido pendente não encontrado.", 404);
     }
 
     await transaction.conversationRequest.update({
@@ -202,8 +203,14 @@ async function updatePendingRequest(
   });
 
   if (!result.count) {
-    throw new AppError("Pedido pendente nao encontrado.", 404);
+    throw new AppError("Pedido pendente não encontrado.", 404);
   }
+
+  const { senderId, receiverId } = await prisma.conversationRequest.findUniqueOrThrow({
+    where: { id: requestId },
+    select: { senderId: true, receiverId: true },
+  });
+  emitConversationsChanged([senderId, receiverId]);
 }
 
 export function rejectConversationRequest(requestId: string, receiverId: string) {

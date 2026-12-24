@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { faceColor } from "../common/Avatar";
 import {
   AuthUser,
   updateUserProfile,
@@ -165,7 +166,7 @@ export function ProfileSettingsModal({
 
   const handleSave = async () => {
     if (!name.trim()) {
-      setErrorMessage("O nome de exibição não pode estar vazio.");
+      setErrorMessage("O Nome não pode estar vazio.");
       return;
     }
 
@@ -225,7 +226,7 @@ export function ProfileSettingsModal({
       })
     : "Recentemente";
 
-  const userHandle = `@${currentUser.email ? currentUser.email.split("@")[0] : "user"}`;
+  const userHandle = currentUser.email;
   const initial = name.trim() ? name.trim().slice(0, 1).toUpperCase() : "U";
 
   if (!isOpen) {
@@ -242,8 +243,8 @@ export function ProfileSettingsModal({
               <span className="material-symbols-outlined text-[20px] text-violet-400">tune</span>
             </div>
             <div>
-              <h2 className="profile-edit-title-text">Personalizar Perfil</h2>
-              <p className="profile-edit-subtitle-text">Configure sua identidade visual e preferências do chat</p>
+              <h2 className="profile-edit-title-text">Meu perfil</h2>
+              <p className="profile-edit-subtitle-text">É assim que seus amigos veem você</p>
             </div>
           </div>
           <button
@@ -277,7 +278,7 @@ export function ProfileSettingsModal({
             {/* 1. NOME DE EXIBIÇÃO */}
             <div className="profile-edit-form-group">
               <label className="profile-edit-label" htmlFor="edit-profile-name">
-                Nome de Exibição
+                Nome
               </label>
               <input
                 id="edit-profile-name"
@@ -292,7 +293,7 @@ export function ProfileSettingsModal({
 
             {/* 2. AVATAR */}
             <div className="profile-edit-form-group">
-              <label className="profile-edit-label">Foto de Perfil</label>
+              <label className="profile-edit-label">Foto</label>
               <div className="profile-edit-avatar-controls">
                 <div className="profile-edit-avatar-thumb">
                   {avatarPreview ? (
@@ -300,7 +301,7 @@ export function ProfileSettingsModal({
                   ) : (
                     <div
                       className="profile-edit-avatar-fallback"
-                      style={{ backgroundColor: bannerColor }}
+                      style={{ background: faceColor(name) }}
                     >
                       {initial}
                     </div>
@@ -314,7 +315,7 @@ export function ProfileSettingsModal({
                     onClick={() => avatarInputRef.current?.click()}
                   >
                     <span className="material-symbols-outlined text-[16px]">upload</span>
-                    <span>Carregar Foto</span>
+                    <span>Escolher foto</span>
                   </button>
                   <input
                     ref={avatarInputRef}
@@ -340,7 +341,7 @@ export function ProfileSettingsModal({
 
             {/* 3. CAPA / BANNER */}
             <div className="profile-edit-form-group">
-              <label className="profile-edit-label">Capa do Perfil (Banner)</label>
+              <label className="profile-edit-label">Capa</label>
               <div className="profile-edit-banner-controls">
                 <div className="profile-edit-banner-btn-group">
                   <button
@@ -349,7 +350,7 @@ export function ProfileSettingsModal({
                     onClick={() => bannerInputRef.current?.click()}
                   >
                     <span className="material-symbols-outlined text-[16px]">image</span>
-                    <span>Carregar Imagem de Capa</span>
+                    <span>Escolher imagem</span>
                   </button>
                   <input
                     ref={bannerInputRef}
@@ -374,7 +375,7 @@ export function ProfileSettingsModal({
                 {/* Paleta de Cores */}
                 <div className="profile-edit-theme-palette">
                   <span className="profile-edit-palette-title">
-                    Cor Temática de Destaque
+                    Ou uma cor
                   </span>
                   <div className="profile-edit-swatches-row">
                     {BANNER_THEME_COLORS.map((t) => (
@@ -401,11 +402,11 @@ export function ProfileSettingsModal({
               </div>
             </div>
 
-            {/* 4. SOBRE MIM (BIO) */}
+            {/* 4. Sobre você */}
             <div className="profile-edit-form-group">
               <div className="profile-edit-label-row">
                 <label className="profile-edit-label" htmlFor="edit-profile-bio">
-                  Sobre Mim (Bio)
+                  Sobre você
                 </label>
                 <span className="profile-edit-char-counter">{bio.length} / 190</span>
               </div>
@@ -415,14 +416,14 @@ export function ProfileSettingsModal({
                 rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Compartilhe algo sobre você, seus projetos ou interesses..."
+                placeholder="Conte algo sobre você"
                 maxLength={190}
               />
             </div>
 
-            {/* 5. STATUS PERSONALIZADO */}
+            {/* 5. Status */}
             <div className="profile-edit-form-group">
-              <label className="profile-edit-label">Status Personalizado</label>
+              <label className="profile-edit-label">Status</label>
               <div className="profile-edit-status-box">
                 <button
                   type="button"
@@ -492,7 +493,7 @@ export function ProfileSettingsModal({
 
           {/* COLUNA DIREITA: LIVE PREVIEW */}
           <div className="profile-edit-preview-side">
-            <span className="profile-edit-preview-badge">Prévia do Cartão de Perfil</span>
+            <span className="profile-edit-preview-badge">Como fica</span>
 
             {/* CARTÃO DE PREVIEW */}
             <div className="profile-preview-card">
@@ -515,7 +516,7 @@ export function ProfileSettingsModal({
                   ) : (
                     <div
                       className="profile-preview-avatar-fallback"
-                      style={{ backgroundColor: bannerColor }}
+                      style={{ background: faceColor(name) }}
                     >
                       {initial}
                     </div>
@@ -526,17 +527,6 @@ export function ProfileSettingsModal({
 
               {/* CARD DETAILS */}
               <div className="profile-preview-card-body">
-                {/* BADGES */}
-                <div className="profile-preview-badges">
-                  <span className="profile-preview-badge-item pro">
-                    <span className="material-symbols-outlined text-[12px] text-amber-400">verified</span>
-                    <span>PRO</span>
-                  </span>
-                  <span className="profile-preview-badge-item early">
-                    <span className="material-symbols-outlined text-[12px] text-indigo-400">military_tech</span>
-                    <span>EARLY</span>
-                  </span>
-                </div>
 
                 {/* USER IDENTITY */}
                 <div className="profile-preview-identity">
@@ -556,7 +546,7 @@ export function ProfileSettingsModal({
 
                 {/* BIO */}
                 <div className="profile-preview-section">
-                  <h4 className="profile-preview-section-heading">SOBRE MIM</h4>
+                  <h4 className="profile-preview-section-heading">Sobre mim</h4>
                   <p className="profile-preview-bio-text">
                     {bio.trim() || <span className="profile-preview-bio-empty">Nenhuma descrição adicionada ainda.</span>}
                   </p>
@@ -564,7 +554,7 @@ export function ProfileSettingsModal({
 
                 {/* JOIN DATE */}
                 <div className="profile-preview-section">
-                  <h4 className="profile-preview-section-heading">MEMBRO DESDE</h4>
+                  <h4 className="profile-preview-section-heading">Por aqui desde</h4>
                   <div className="profile-preview-member-since">
                     <span className="material-symbols-outlined text-[15px] text-slate-400">calendar_month</span>
                     <span>{memberSinceFormatted}</span>
@@ -581,7 +571,7 @@ export function ProfileSettingsModal({
             <div className="profile-savebar-left">
               <span className="material-symbols-outlined text-amber-400 text-[18px]">warning</span>
               <span className="profile-savebar-text">
-                Você tem alterações não salvas
+                Alterações não salvas
               </span>
             </div>
 
@@ -606,7 +596,7 @@ export function ProfileSettingsModal({
                     <span>Salvando...</span>
                   </span>
                 ) : (
-                  <span>Salvar Alterações</span>
+                  <span>Salvar</span>
                 )}
               </button>
             </div>

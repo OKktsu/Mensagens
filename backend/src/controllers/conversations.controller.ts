@@ -6,12 +6,13 @@ import {
   listConversations,
   markConversationAsRead,
 } from "../services/conversations.service.js";
+import { addGroupMembers, leaveGroup, renameGroup } from "../services/groups.service.js";
 import { emitConversationCreated } from "../realtime/socket.js";
 import { AppError } from "../utils/app-error.js";
 
 function getAuthenticatedUserId(request: Request) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   return request.userId;
@@ -31,7 +32,7 @@ export async function markAsRead(request: Request, response: Response) {
   const { conversationId } = request.params;
 
   if (!conversationId) {
-    throw new AppError("conversationId e obrigatorio.");
+    throw new AppError("conversationId é obrigatório.");
   }
 
   await markConversationAsRead(userId, String(conversationId));
@@ -70,6 +71,34 @@ export async function create(request: Request, response: Response) {
     });
   }
 
-  throw new AppError("participantId ou participantIds e obrigatorio.");
+  throw new AppError("participantId ou participantIds é obrigatório.");
 }
 
+
+
+export async function rename(request: Request, response: Response) {
+  const userId = getAuthenticatedUserId(request);
+  await renameGroup(String(request.params.conversationId), userId, String(request.body?.title ?? ""));
+
+  return response.json({ ok: true });
+}
+
+export async function addMembers(request: Request, response: Response) {
+  const userId = getAuthenticatedUserId(request);
+  const participantIds: unknown = request.body?.participantIds;
+
+  await addGroupMembers(
+    String(request.params.conversationId),
+    userId,
+    Array.isArray(participantIds) ? participantIds.map(String) : [],
+  );
+
+  return response.status(201).json({ ok: true });
+}
+
+export async function leave(request: Request, response: Response) {
+  const userId = getAuthenticatedUserId(request);
+  await leaveGroup(String(request.params.conversationId), userId);
+
+  return response.json({ ok: true });
+}

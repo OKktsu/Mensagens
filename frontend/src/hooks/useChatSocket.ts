@@ -31,6 +31,7 @@ type UseChatSocketOptions = {
   onConversationRequestReceived?: () => void;
   onFriendshipCreated?: () => void;
   onConversationCreated?: () => void;
+  onConversationsChanged?: () => void;
 };
 
 export function useChatSocket({
@@ -48,6 +49,7 @@ export function useChatSocket({
   onConversationRequestReceived,
   onFriendshipCreated,
   onConversationCreated,
+  onConversationsChanged,
 }: UseChatSocketOptions) {
   const [socket, setSocket] = useState<ChatSocket | null>(null);
   const [socketError, setSocketError] = useState("");
@@ -91,6 +93,9 @@ export function useChatSocket({
 
   const onConversationCreatedRef = useRef(onConversationCreated);
   onConversationCreatedRef.current = onConversationCreated;
+
+  const onConversationsChangedRef = useRef(onConversationsChanged);
+  onConversationsChangedRef.current = onConversationsChanged;
 
   // Cria e gerencia a conexão do socket APENAS quando o token mudar
   useEffect(() => {
@@ -160,6 +165,10 @@ export function useChatSocket({
 
     chatSocket.on("conversation:created", () => {
       onConversationCreatedRef.current?.();
+    });
+
+    chatSocket.on("conversations:changed", () => {
+      onConversationsChangedRef.current?.();
     });
 
     setSocket(chatSocket);

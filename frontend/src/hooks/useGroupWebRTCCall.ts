@@ -67,6 +67,8 @@ export function useGroupWebRTCCall(
   const [remoteParticipants, setRemoteParticipants] = useState<RemoteGroupParticipant[]>([]);
   const [groupCallBanners, setGroupCallBanners] = useState<Record<string, GroupCallBannerInfo>>({});
 
+  // Os sinais chegam a todas as abas da conta: só a que está na chamada pode responder.
+  const joinedConversationRef = useRef<string | null>(null);
   const peersRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
@@ -121,6 +123,7 @@ export function useGroupWebRTCCall(
     peersRef.current.clear();
     pendingCandidatesRef.current.clear();
 
+    joinedConversationRef.current = null;
     setIsInGroupCall(false);
     setActiveConversationId(null);
     setLocalStream(null);
@@ -229,6 +232,7 @@ export function useGroupWebRTCCall(
         setLocalStream(stream);
         setIsVideoOff(!isVidActive);
 
+        joinedConversationRef.current = conversationId;
         socket.emit("group-call:join", {
           conversationId,
           callType: type,
@@ -436,6 +440,7 @@ export function useGroupWebRTCCall(
 
     const handleSignal = async (payload: GroupCallSignalPayload) => {
       const { fromUserId, fromUserName, conversationId, signal } = payload;
+      if (joinedConversationRef.current !== conversationId) return;
 
       if (signal.type === "offer") {
         let pc = peersRef.current.get(fromUserId);

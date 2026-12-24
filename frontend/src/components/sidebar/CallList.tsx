@@ -28,7 +28,7 @@ export function CallList({
       <div className="empty-calls">
         <span className="empty-calls-icon material-symbols-outlined">call_log</span>
         <strong>Nenhuma chamada recente</strong>
-        <p>Inicie uma chamada de voz ou vídeo com seus contatos.</p>
+        <p>Abra uma conversa e toque no telefone ou na câmera para ligar.</p>
       </div>
     );
   }

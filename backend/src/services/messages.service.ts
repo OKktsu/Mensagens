@@ -84,7 +84,7 @@ async function ensureConversationMember(conversationId: string, userId: string) 
   });
 
   if (!membership) {
-    throw new AppError("Conversa nao encontrada.", 404);
+    throw new AppError("Conversa não encontrada.", 404);
   }
 }
 
@@ -216,7 +216,7 @@ export async function createMessage(
   const expiresAt = ttl && ttl > 0 ? new Date(Date.now() + ttl * 1000) : null;
 
   if (!content && !fileUrl) {
-    throw new AppError("Mensagem ou anexo obrigatorio.");
+    throw new AppError("Mensagem ou anexo obrigatório.");
   }
 
   await ensureConversationMember(conversationId, senderId);
@@ -291,7 +291,7 @@ export async function updateMessage(
   });
 
   if (!existingMessage || existingMessage.conversationId !== conversationId) {
-    throw new AppError("Mensagem nao encontrada.", 404);
+    throw new AppError("Mensagem não encontrada.", 404);
   }
 
   if (existingMessage.senderId !== userId) {
@@ -299,12 +299,12 @@ export async function updateMessage(
   }
 
   if (existingMessage.isDeleted) {
-    throw new AppError("Nao e possivel editar uma mensagem apagada.", 400);
+    throw new AppError("Não é possível editar uma mensagem apagada.", 400);
   }
 
   const trimmed = newContent.trim();
   if (!trimmed) {
-    throw new AppError("O conteudo da mensagem nao pode ser vazio.", 400);
+    throw new AppError("O conteúdo da mensagem não pode ser vazio.", 400);
   }
 
   const updatedMessage = await prisma.message.update({
@@ -334,7 +334,7 @@ export async function deleteMessage(
   });
 
   if (!existingMessage || existingMessage.conversationId !== conversationId) {
-    throw new AppError("Mensagem nao encontrada.", 404);
+    throw new AppError("Mensagem não encontrada.", 404);
   }
 
   if (existingMessage.senderId !== userId) {
@@ -357,6 +357,11 @@ export async function deleteMessage(
       updatedAt: new Date(),
     },
     select: messageSelect,
+  });
+
+  await prisma.conversation.updateMany({
+    where: { id: conversationId, pinnedMessageId: messageId },
+    data: { pinnedMessageId: null },
   });
 
   emitMessageDeleted({ conversationId, messageId });
@@ -454,6 +459,21 @@ export async function toggleStarMessage(
   }
 }
 
+/** Mensagens que a pessoa favoritou nas conversas de que ainda participa. */
+export async function listStarredMessages(userId: string) {
+  const starred = await prisma.starredMessage.findMany({
+    where: {
+      userId,
+      message: { isDeleted: false, conversation: { members: { some: { userId } } } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { message: { select: messageSelect } },
+  });
+
+  return Promise.all(starred.map(({ message }) => enrichMessageWithSignedUrls(message)));
+}
+
 export async function pinMessage(
   conversationId: string,
   messageId: string,
@@ -478,7 +498,7 @@ export async function pinMessage(
   });
 
   if (!message) {
-    throw new AppError("Mensagem nao encontrada.", 404);
+    throw new AppError("Mensagem não encontrada.", 404);
   }
 
   await prisma.conversation.update({

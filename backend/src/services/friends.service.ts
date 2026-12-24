@@ -1,5 +1,7 @@
 import { prisma } from "../database/prisma.js";
 import { createSignedMediaUrl } from "../config/supabase.js";
+import { findUserIds } from "../utils/accents.js";
+import { emitConversationsChanged } from "../realtime/socket.js";
 
 const publicUserSelection = {
   id: true,
@@ -56,11 +58,7 @@ export async function searchPeople(currentUserId: string, query: string) {
 
   const users = await prisma.user.findMany({
     where: {
-      id: { not: currentUserId },
-      OR: [
-        { name: { contains: normalizedQuery, mode: "insensitive" } },
-        { email: { contains: normalizedQuery, mode: "insensitive" } },
-      ],
+      id: { not: currentUserId, in: await findUserIds(normalizedQuery) },
     },
     select: publicUserSelection,
     take: 10,
@@ -85,6 +83,7 @@ export async function searchPeople(currentUserId: string, query: string) {
         ],
       },
       select: {
+        id: true,
         senderId: true,
         receiverId: true,
       },
@@ -114,6 +113,21 @@ export async function searchPeople(currentUserId: string, query: string) {
         pendingRequest.receiverId === currentUserId
           ? ("INCOMING_REQUEST" as const)
           : ("OUTGOING_REQUEST" as const),
+      requestId: pendingRequest.id,
     };
   });
+}
+
+/** Desfaz a amizade dos dois lados. A conversa e as mensagens continuam. */
+export async function removeFriend(userId: string, friendId: string) {
+  await prisma.friendship.deleteMany({
+    where: {
+      OR: [
+        { userId, friendId },
+        { userId: friendId, friendId: userId },
+      ],
+    },
+  });
+
+  emitConversationsChanged([userId, friendId]);
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CallControls } from "./CallControls";
 import { Avatar } from "../common/Avatar";
 import type { RemoteGroupParticipant } from "../../hooks/useGroupWebRTCCall";
 
@@ -148,8 +149,6 @@ export function GroupCallModal({
         minWidth: 0,
         minHeight: 0,
         flex: 1,
-        backgroundColor: "#0d0f14",
-        backgroundImage: "radial-gradient(circle at 50% 50%, #171922 0%, #0a0b0f 100%)",
         color: "#e2e8f0",
         display: "flex",
         flexDirection: "column",
@@ -221,17 +220,7 @@ export function GroupCallModal({
                   </div>
                 </>
               ) : spotlightParticipant ? (
-                <>
-                  <RemoteTile participant={spotlightParticipant} isSpotlight />
-                  <div className="pulse-call-video-tag">
-                    <span className="material-symbols-outlined text-[16px] text-indigo-400 animate-pulse">
-                      screen_share
-                    </span>
-                    <span className="font-bold text-white text-xs">
-                      {spotlightParticipant.userName} (Transmissão ao Vivo)
-                    </span>
-                  </div>
-                </>
+                <RemoteTile participant={spotlightParticipant} isSpotlight />
               ) : null}
             </div>
 
@@ -303,39 +292,17 @@ export function GroupCallModal({
       </main>
 
       {/* 2. BARRA DE CONTROLE INFERIOR (APENAS 2 BOTÕES) */}
-      <footer className="pulse-call-footer">
-        <div className="pulse-glass-dock">
-          {/* Screen Share Button */}
-          {onToggleScreenShare && (
-            <button
-              type="button"
-              className={`dock-action-btn screen ${isScreenSharing ? "active-screen" : ""}`}
-              onClick={onToggleScreenShare}
-              title={isScreenSharing ? "Parar Compartilhamento" : "Compartilhar Tela"}
-            >
-              <span className="material-symbols-outlined text-[20px]">
-                {isScreenSharing ? "stop_screen_share" : "screen_share"}
-              </span>
-              <span className="dock-btn-label">
-                {isScreenSharing ? "Compartilhando" : "Compartilhar Tela"}
-              </span>
-            </button>
-          )}
-
-          {/* Leave Button */}
-          <button
-            type="button"
-            className="dock-hangup-btn"
-            onClick={onLeaveCall}
-            title="Sair da Chamada"
-          >
-            <span className="material-symbols-outlined text-[20px] rotate-[135deg]">
-              call_end
-            </span>
-            <span className="dock-btn-label">Desligar</span>
-          </button>
-        </div>
-      </footer>
+      <CallControls
+        isMuted={isMuted}
+        isVideoOff={isVideoOff}
+        isDeafened={Boolean(isDeafened)}
+        isScreenSharing={Boolean(isScreenSharing)}
+        onToggleMute={onToggleMute}
+        onToggleVideo={onToggleVideo}
+        onToggleDeafen={onToggleDeafen}
+        onToggleScreenShare={onToggleScreenShare}
+        onHangUp={onLeaveCall}
+      />
     </div>
   );
 }

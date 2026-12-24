@@ -140,6 +140,19 @@ export type CallRecord = {
   } | null;
 };
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+function offline(): never {
+  throw new ApiError("Sem conexão com o servidor. Confira sua internet e tente de novo.");
+}
+
 async function request<T>(path: string, options: RequestOptions = {}) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -153,12 +166,12 @@ async function request<T>(path: string, options: RequestOptions = {}) {
     method: options.method ?? "GET",
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  }).catch(offline);
 
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data?.message ?? "Nao foi possivel completar a acao.");
+    throw new ApiError(data?.message ?? "Não foi possível completar a ação.", response.status);
   }
 
   return data as T;
@@ -433,7 +446,7 @@ export async function uploadFile(
       Authorization: `Bearer ${token}`,
     },
     body: formData,
-  });
+  }).catch(offline);
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
@@ -594,7 +607,7 @@ export async function updateUserProfile(
   token: string,
   payload: UpdateProfilePayload,
 ): Promise<{ user: User }> {
-  return request<{ user: User }>("/api/users/profile", {
+  return request<{ user: User }>("/users/profile", {
     method: "PATCH",
     token,
     body: payload,
@@ -608,13 +621,13 @@ export async function uploadUserAvatar(
   const formData = new FormData();
   formData.append("avatar", file);
 
-  const response = await fetch(`${API_URL}/api/users/avatar`, {
+  const response = await fetch(`${API_URL}/users/avatar`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
     },
     body: formData,
-  });
+  }).catch(offline);
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
@@ -625,7 +638,7 @@ export async function uploadUserAvatar(
 }
 
 export async function removeUserAvatar(token: string): Promise<{ user: User }> {
-  return request<{ user: User }>("/api/users/avatar", {
+  return request<{ user: User }>("/users/avatar", {
     method: "DELETE",
     token,
   });
@@ -638,13 +651,13 @@ export async function uploadUserBanner(
   const formData = new FormData();
   formData.append("banner", file);
 
-  const response = await fetch(`${API_URL}/api/users/banner`, {
+  const response = await fetch(`${API_URL}/users/banner`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
     },
     body: formData,
-  });
+  }).catch(offline);
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
@@ -655,7 +668,7 @@ export async function uploadUserBanner(
 }
 
 export async function removeUserBanner(token: string): Promise<{ user: User }> {
-  return request<{ user: User }>("/api/users/banner", {
+  return request<{ user: User }>("/users/banner", {
     method: "DELETE",
     token,
   });
@@ -665,9 +678,33 @@ export async function getUserProfile(
   token: string,
   userId?: string,
 ): Promise<{ user: User }> {
-  const endpoint = userId ? `/api/users/profile/${userId}` : "/api/users/profile";
+  const endpoint = userId ? `/users/profile/${userId}` : "/users/profile";
   return request<{ user: User }>(endpoint, {
     method: "GET",
     token,
   });
+}
+
+export function removeFriend(token: string, friendId: string) {
+  return request<{ ok: boolean }>(`/users/friends/${friendId}`, { method: "DELETE", token });
+}
+
+export function renameGroup(token: string, conversationId: string, title: string) {
+  return request<{ ok: boolean }>(`/conversations/${conversationId}`, { method: "PATCH", token, body: { title } });
+}
+
+export function addGroupMembers(token: string, conversationId: string, participantIds: string[]) {
+  return request<{ ok: boolean }>(`/conversations/${conversationId}/members`, {
+    method: "POST",
+    token,
+    body: { participantIds },
+  });
+}
+
+export function leaveGroup(token: string, conversationId: string) {
+  return request<{ ok: boolean }>(`/conversations/${conversationId}/members/me`, { method: "DELETE", token });
+}
+
+export function getStarredMessages(token: string) {
+  return request<{ messages: Message[] }>("/conversations/starred-messages", { token });
 }

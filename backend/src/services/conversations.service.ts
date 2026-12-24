@@ -1,3 +1,4 @@
+import { createSignedMediaUrl } from "../config/supabase.js";
 import { prisma } from "../database/prisma.js";
 import { emitConversationRead } from "../realtime/socket.js";
 import { AppError } from "../utils/app-error.js";
@@ -43,6 +44,8 @@ export async function listConversations(userId: string) {
               id: true,
               name: true,
               email: true,
+              createdAt: true,
+              avatarUrl: true,
             },
           },
         },
@@ -55,6 +58,8 @@ export async function listConversations(userId: string) {
         select: {
           id: true,
           content: true,
+          type: true,
+          fileName: true,
           createdAt: true,
           sender: {
             select: {
@@ -88,11 +93,14 @@ export async function listConversations(userId: string) {
         createdAt: conversation.createdAt,
         updatedAt: conversation.updatedAt,
         unreadCount,
-        members: conversation.members.map((m) => ({
+        members: await Promise.all(conversation.members.map(async (m) => ({
           userId: m.userId,
           lastReadAt: m.lastReadAt,
-          user: m.user,
-        })),
+          user: {
+            ...m.user,
+            avatarUrl: m.user.avatarUrl ? await createSignedMediaUrl(m.user.avatarUrl) : null,
+          },
+        }))),
         messages: conversation.messages,
       };
     }),
@@ -138,7 +146,7 @@ export async function findOrCreateDirectConversation(
   participantId: string,
 ) {
   if (currentUserId === participantId) {
-    throw new AppError("Nao e possivel criar uma conversa com voce mesmo.");
+    throw new AppError("Não é possível criar uma conversa com você mesmo.");
   }
 
   const participant = await transaction.user.findUnique({
@@ -147,7 +155,7 @@ export async function findOrCreateDirectConversation(
   });
 
   if (!participant) {
-    throw new AppError("Usuario participante nao encontrado.", 404);
+    throw new AppError("Usuário participante não encontrado.", 404);
   }
 
   const directKey = getDirectConversationKey(currentUserId, participantId);
@@ -256,6 +264,7 @@ export async function createGroupConversation(
     },
     select: {
       id: true,
+      name: true,
     },
   });
 
@@ -269,15 +278,18 @@ export async function createGroupConversation(
   });
 
   if (friendshipCount !== uniqueParticipantIds.length) {
-    throw new AppError("Grupos so podem incluir usuarios da sua lista de amigos.", 403);
+    throw new AppError("Grupos só podem incluir usuários da sua lista de amigos.", 403);
   }
   if (foundUsers.length !== uniqueParticipantIds.length) {
-    throw new AppError("Um ou mais participantes nao foram encontrados.", 404);
+    throw new AppError("Um ou mais participantes não foram encontrados.", 404);
   }
 
   const allMemberIds = [currentUserId, ...uniqueParticipantIds];
 
-  const trimmedTitle = title?.trim() || null;
+  // Sem nome, o grupo leva o primeiro nome de cada pessoa. O título é o que diferencia um grupo de uma conversa direta.
+  const trimmedTitle =
+    title?.trim() ||
+    `Grupo: ${foundUsers.map((user) => user.name.split(" ")[0]).join(", ")}`.slice(0, 60);
 
   return prisma.conversation.create({
     data: {

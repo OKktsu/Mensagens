@@ -11,23 +11,28 @@ type AvatarProps = {
   className?: string;
 };
 
-// Paleta de gradientes cibernéticos determinísticos para perfis sem foto
-const GRADIENTS = [
-  "linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)", // Indigo / Violet
-  "linear-gradient(135deg, #0284c7 0%, #6366f1 100%)", // Sky / Indigo
-  "linear-gradient(135deg, #059669 0%, #0891b2 100%)", // Emerald / Cyan
-  "linear-gradient(135deg, #d97706 0%, #e11d48 100%)", // Amber / Rose
-  "linear-gradient(135deg, #db2777 0%, #7c3aed 100%)", // Pink / Purple
-  "linear-gradient(135deg, #7c3aed 0%, #2563eb 100%)", // Purple / Blue
-];
+// O nome sempre cai na mesma cor.
+const COLORS = [
+  ["#8b5cf6", "#5a2fd0"],
+  ["#4a80f0", "#5f38d8"],
+  ["#d9542f", "#a8327f"],
+  ["#1c8f83", "#2a5fc0"],
+  ["#d14f88", "#8230b8"],
+  ["#b8660f", "#c03d4d"],
+].map(([from, to]) => `linear-gradient(140deg, ${from}, ${to})`);
 
-function getGradientIndex(str: string): number {
+function getColorIndex(str: string): number {
   if (!str) return 0;
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     hash = str.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return Math.abs(hash) % GRADIENTS.length;
+  return Math.abs(hash) % COLORS.length;
+}
+
+/** Cor do rosto de quem não tem foto. */
+export function faceColor(name: string) {
+  return COLORS[getColorIndex(name.trim() || "user")];
 }
 
 export function Avatar({
@@ -48,7 +53,7 @@ export function Avatar({
     initial?.trim() ||
     (displayName ? displayName.slice(0, 1).toUpperCase() : "");
 
-  const gradientBg = getGradientIndex(displayName || initial || "user");
+  const colorIndex = getColorIndex(displayName || initial || "user");
   const sizeClass = `avatar-${size}`;
 
   // Se tem imagem e não deu erro de carregamento
@@ -84,7 +89,7 @@ export function Avatar({
     <div className={`avatar-wrapper ${sizeClass} ${className}`}>
       <div
         className="avatar-squircle is-user"
-        style={{ background: GRADIENTS[gradientBg] }}
+        style={{ background: COLORS[colorIndex] }}
         title={displayName || "Usuário"}
       >
         {displayInitial ? (

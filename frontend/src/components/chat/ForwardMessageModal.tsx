@@ -1,3 +1,5 @@
+import { Avatar } from "../common/Avatar";
+import { withoutAccents } from "../../utils/chat-helpers";
 import { useState, useMemo } from "react";
 import type { Conversation, Message, User } from "../../services/api";
 
@@ -28,11 +30,11 @@ export function ForwardMessageModal({
   // Filtra conversas e contatos
   const filteredConversations = useMemo(() => {
     if (!searchTerm.trim()) return conversations;
-    const term = searchTerm.toLowerCase();
+    const term = withoutAccents(searchTerm.trim());
     return conversations.filter((c) => {
-      if (c.title?.toLowerCase().includes(term)) return true;
+      if (c.title && withoutAccents(c.title).includes(term)) return true;
       const otherMembers = c.members.filter((m) => (m.userId || m.user?.id) !== currentUserId);
-      return otherMembers.some((m) => m.user.name.toLowerCase().includes(term));
+      return otherMembers.some((m) => withoutAccents(m.user.name).includes(term));
     });
   }, [conversations, searchTerm, currentUserId]);
 
@@ -49,8 +51,8 @@ export function ForwardMessageModal({
     );
 
     if (!searchTerm.trim()) return availableUsers;
-    const term = searchTerm.toLowerCase();
-    return availableUsers.filter((u) => u.name.toLowerCase().includes(term));
+    const term = withoutAccents(searchTerm.trim());
+    return availableUsers.filter((u) => withoutAccents(u.name).includes(term));
   }, [users, conversations, searchTerm, currentUserId]);
 
   if (!isOpen || !messageToForward) return null;
@@ -125,10 +127,10 @@ export function ForwardMessageModal({
         <header className="forward-modal-header">
           <div className="forward-modal-title-group">
             <div className="forward-modal-icon">
-              <span className="material-symbols-outlined text-[18px] text-violet-400">reply</span>
+              <span className="material-symbols-outlined text-[18px] text-violet-400" aria-hidden="true">forward</span>
             </div>
             <div>
-              <h2 className="forward-modal-title">Encaminhar Mensagem</h2>
+              <h2 className="forward-modal-title">Encaminhar mensagem</h2>
               <p className="forward-modal-subtitle">Selecione uma ou mais conversas para enviar</p>
             </div>
           </div>
@@ -206,18 +208,12 @@ export function ForwardMessageModal({
                       )}
                     </div>
 
-                    <div className={`forward-target-avatar ${isGroup ? "group" : ""}`}>
-                      {isGroup ? (
-                        <span className="material-symbols-outlined text-[16px]">groups</span>
-                      ) : (
-                        <span>{initial}</span>
-                      )}
-                    </div>
+                    <Avatar name={title} src={isGroup ? undefined : conv.members.find((m) => m.user.id !== currentUserId)?.user.avatarUrl} isGroup={isGroup} size="normal" />
 
                     <div className="forward-target-info">
                       <strong className="forward-target-name">{title}</strong>
                       <span className="forward-target-sub">
-                        {isGroup ? `${conv.members.length} participantes` : "Conversa direta"}
+                        {isGroup ? `${conv.members.length} pessoas` : "Conversa direta"}
                       </span>
                     </div>
                   </div>
@@ -247,17 +243,7 @@ export function ForwardMessageModal({
                       )}
                     </div>
 
-                    <div className="forward-target-avatar">
-                      {user.avatarUrl ? (
-                        <img
-                          src={user.avatarUrl}
-                          alt={user.name}
-                          className="w-full h-full object-cover rounded-full"
-                        />
-                      ) : (
-                        <span>{initial}</span>
-                      )}
-                    </div>
+                    <Avatar name={user.name} src={user.avatarUrl} size="normal" />
 
                     <div className="forward-target-info">
                       <strong className="forward-target-name">{user.name}</strong>
@@ -281,7 +267,7 @@ export function ForwardMessageModal({
         <footer className="forward-modal-footer">
           <button
             type="button"
-            className="forward-cancel-btn"
+            className="btn"
             onClick={onClose}
             disabled={isSending}
           >
@@ -289,7 +275,7 @@ export function ForwardMessageModal({
           </button>
           <button
             type="button"
-            className={`forward-submit-btn ${totalSelected > 0 ? "active" : "disabled"}`}
+            className="btn btn-main"
             onClick={handleConfirmForward}
             disabled={totalSelected === 0 || isSending}
           >

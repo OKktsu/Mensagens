@@ -10,7 +10,6 @@ import { ChatDetailsSidebar } from "./ChatDetailsSidebar";
 type ChatPanelProps = {
   selectedConversation: Conversation | null;
   currentUserId: string;
-  currentUserName: string;
   error: string;
   messages: Message[];
   messageText: string;
@@ -46,6 +45,9 @@ type ChatPanelProps = {
   onImageClick?: (url: string) => void;
   onPdfClick?: (url: string, fileName?: string) => void;
   onUserClick?: (user: import("../../services/api").User) => void;
+  onRenameGroup: (title: string) => Promise<void>;
+  onAddPeople: () => void;
+  onLeaveGroup: () => Promise<void>;
   onMessageChange: (text: string) => void;
   onSendMessage: (event: FormEvent<HTMLFormElement>, ttl?: number) => void;
   onTypingStart?: () => void;
@@ -57,12 +59,14 @@ type ChatPanelProps = {
   onLoadMoreMessages?: () => void;
   onRetryMessage?: (message: Message) => void;
   onBack?: () => void;
+  onDismissError?: () => void;
+  onInputError?: (message: string) => void;
+  onSearchInConversation?: () => void;
 };
 
 export function ChatPanel({
   selectedConversation,
   currentUserId,
-  currentUserName,
   error,
   messages,
   messageText,
@@ -98,12 +102,18 @@ export function ChatPanel({
   onImageClick,
   onPdfClick,
   onUserClick,
+  onRenameGroup,
+  onAddPeople,
+  onLeaveGroup,
   onMessageChange,
   onSendMessage,
   onTypingStart,
   onTypingStop,
   onRetryMessage,
   onBack,
+  onDismissError,
+  onInputError,
+  onSearchInConversation,
 }: ChatPanelProps) {
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
@@ -124,12 +134,12 @@ export function ChatPanel({
         <ChatHeader
           conversation={selectedConversation}
           currentUserId={currentUserId}
-          currentUserName={currentUserName}
           typingText={typingText}
           isOnline={isOnline}
+          onlineUserIds={onlineUserIds}
           onStartVoiceCall={onStartVoiceCall}
           onStartVideoCall={onStartVideoCall}
-          onUserClick={onUserClick}
+          onSearch={onSearchInConversation}
           isDetailsOpen={isDetailsOpen}
           onToggleDetails={() => setIsDetailsOpen((prev) => !prev)}
           onBack={onBack}
@@ -153,7 +163,16 @@ export function ChatPanel({
           />
         )}
 
-        {error && <p className="inline-error">{error}</p>}
+        {error && (
+          <p className="inline-error" role="alert">
+            <span>{error}</span>
+            {onDismissError && (
+              <button type="button" onClick={onDismissError} aria-label="Fechar aviso">
+                <span className="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            )}
+          </p>
+        )}
 
         <MessageList
           messages={messages}
@@ -161,6 +180,7 @@ export function ChatPanel({
           currentUserId={currentUserId}
           recipientLastReadAt={recipientLastReadAt}
           pinnedMessageId={selectedConversation?.pinnedMessageId}
+          typingText={typingText}
           token={token}
           isLoading={isLoadingMessages}
           hasMore={hasMoreMessages}
@@ -175,11 +195,13 @@ export function ChatPanel({
           onReaction={onReaction}
           onToggleStar={onToggleStar}
           onPin={onPin}
+          onUnpin={onUnpin}
           onUserClick={onUserClick}
           onRetryMessage={onRetryMessage}
         />
 
-        <MessageInput
+        {selectedConversation && <MessageInput
+          key={selectedConversation.id}
           messageText={messageText}
           onMessageChange={onMessageChange}
           onSendMessage={onSendMessage}
@@ -192,9 +214,10 @@ export function ChatPanel({
           editingMessage={editingMessage}
           onCancelEdit={onCancelEdit}
           onSaveEdit={onSaveEdit}
-          disabled={!selectedConversation || isUploading}
+          onError={onInputError}
+          disabled={isUploading}
           isUploading={isUploading}
-        />
+        />}
       </section>
 
       {/* BACKDROP FLUTUANTE PARA TABLET / CELULAR */}
@@ -220,6 +243,9 @@ export function ChatPanel({
         onPdfClick={onPdfClick}
         onJumpToMessage={handleJumpToMessage}
         onUserClick={onUserClick}
+        onRenameGroup={onRenameGroup}
+        onAddPeople={onAddPeople}
+        onLeaveGroup={onLeaveGroup}
       />
     </div>
   );
