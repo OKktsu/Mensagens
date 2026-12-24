@@ -1,3 +1,4 @@
+import { faceColor } from "../../common/Avatar";
 import type { User } from "../../../services/api";
 
 type DetailsHeroProps = {
@@ -29,7 +30,7 @@ export function DetailsHero({
       <div
         className="chat-details-banner"
         style={{
-          backgroundColor: targetUser?.bannerColor || "#7c3aed",
+          backgroundColor: targetUser?.bannerColor || undefined,
           backgroundImage: targetUser?.bannerUrl ? `url(${targetUser.bannerUrl})` : undefined,
           backgroundSize: "cover",
           backgroundPosition: "center",
@@ -50,7 +51,7 @@ export function DetailsHero({
           ) : (
             <div
               className="chat-details-avatar-fallback"
-              style={{ backgroundColor: targetUser?.bannerColor || "#7c3aed" }}
+              style={targetUser ? { background: faceColor(targetUser.name) } : undefined}
             >
               {initial}
             </div>

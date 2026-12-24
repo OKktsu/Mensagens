@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 type ModalProps = {
   title: string;
@@ -18,7 +19,8 @@ export function Modal({ title, onClose, children }: ModalProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  return (
+  // Fora da lista: a janela cobre a tela toda, não só o pedaço de onde foi aberta.
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-content"
@@ -35,6 +37,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         </header>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

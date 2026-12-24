@@ -301,7 +301,7 @@ export function ProfileSettingsModal({
                   ) : (
                     <div
                       className="profile-edit-avatar-fallback"
-                      style={{ backgroundColor: faceColor(name) }}
+                      style={{ background: faceColor(name) }}
                     >
                       {initial}
                     </div>
@@ -516,7 +516,7 @@ export function ProfileSettingsModal({
                   ) : (
                     <div
                       className="profile-preview-avatar-fallback"
-                      style={{ backgroundColor: faceColor(name) }}
+                      style={{ background: faceColor(name) }}
                     >
                       {initial}
                     </div>

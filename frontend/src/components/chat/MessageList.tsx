@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, Fragment } from "react";
 import type { Message, Conversation } from "../../services/api";
 import { MessageItem } from "./MessageItem";
+import { Wave } from "../common/Brand";
 import { formatDateDivider, isSameDay, getConversationTitle, isGroupConversation } from "../../utils/chat-helpers";
 
 // Mensagens seguidas da mesma pessoa, dentro deste intervalo, viram um bloco só.
@@ -217,7 +218,7 @@ export function MessageList({
     return () => {
       resizeObserver.disconnect();
     };
-  }, [conversation?.id]);
+  }, [conversation?.id, isLoading]);
 
   // 3. Quando as mensagens carregam, são prepended (Infinite Scroll) ou nova mensagem chega:
   useLayoutEffect(() => {
@@ -297,7 +298,7 @@ export function MessageList({
         className="stitch-message-stream-scroll"
         aria-label="Histórico de Mensagens"
       >
-        <div ref={contentRef} style={{ display: "flex", flexDirection: "column", gap: "2px", minHeight: "100%", width: "100%" }}>
+        <div ref={contentRef} style={{ display: "flex", flexDirection: "column", gap: "2px", flexShrink: 0, minHeight: "100%", width: "100%" }}>
           {/* Spinner animado no topo ao carregar mensagens anteriores */}
           {isLoadingMore && (
             <div className="stitch-loading-history-spinner" aria-label="Carregando mensagens anteriores">
@@ -367,9 +368,9 @@ export function MessageList({
             );
           })}
           {typingText && (
-            <div className="thought-row" role="status">
-              <span className="thought-balloon" aria-hidden="true"><i /><i /><i /></span>
-              <span className="thought-text">{typingText}</span>
+            <div className="typing-row" role="status">
+              <Wave />
+              <span>{typingText}</span>
             </div>
           )}
           <div ref={bottomRef} style={{ height: 1 }} />

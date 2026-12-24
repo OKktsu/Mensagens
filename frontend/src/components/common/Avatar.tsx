@@ -11,8 +11,15 @@ type AvatarProps = {
   className?: string;
 };
 
-// Cores chapadas de gibi; o nome sempre cai na mesma cor.
-const COLORS = ["#8b5cf6", "#ff8fa3", "#ffd23f", "#5ad1c8", "#ff9f5a", "#8fb8ff"];
+// O nome sempre cai na mesma cor.
+const COLORS = [
+  ["#8b5cf6", "#5a2fd0"],
+  ["#4a80f0", "#5f38d8"],
+  ["#d9542f", "#a8327f"],
+  ["#1c8f83", "#2a5fc0"],
+  ["#d14f88", "#8230b8"],
+  ["#b8660f", "#c03d4d"],
+].map(([from, to]) => `linear-gradient(140deg, ${from}, ${to})`);
 
 function getColorIndex(str: string): number {
   if (!str) return 0;

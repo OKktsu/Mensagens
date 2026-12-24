@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { AtmosphereModal } from "../common/AtmosphereModal";
+import { Brand } from "../common/Brand";
+
 export type SidebarTab = "chats" | "friends" | "calls";
 
 type SidebarHeaderProps = {
@@ -21,10 +25,21 @@ export function SidebarHeader({
   unreadChats,
   pendingRequests,
 }: SidebarHeaderProps) {
+  const [isChoosingAtmosphere, setIsChoosingAtmosphere] = useState(false);
+
   return (
     <header className="sidebar-header-wrapper">
       <div className="sidebar-brand-row">
-        <span className="brand-balloon">PulseChat</span>
+        <Brand />
+        <button
+          type="button"
+          className="btn-icon"
+          onClick={() => setIsChoosingAtmosphere(true)}
+          aria-label="Escolher a atmosfera"
+          title="Escolher a atmosfera"
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">palette</span>
+        </button>
         <button
           type="button"
           className="btn-icon"
@@ -61,6 +76,8 @@ export function SidebarHeader({
           );
         })}
       </nav>
+
+      {isChoosingAtmosphere && <AtmosphereModal onClose={() => setIsChoosingAtmosphere(false)} />}
     </header>
   );
 }

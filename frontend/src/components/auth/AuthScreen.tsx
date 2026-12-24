@@ -1,4 +1,6 @@
 import { useEffect, useState, FormEvent } from "react";
+import { ATMOSPHERES, setAtmosphere, useAtmosphere } from "../../utils/atmosphere";
+import { Brand } from "../common/Brand";
 
 type AuthMode = "login" | "register";
 
@@ -17,6 +19,7 @@ export function AuthScreen({
   onRegister,
   onClearError,
 }: AuthScreenProps) {
+  const atmosphere = useAtmosphere();
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -54,38 +57,33 @@ export function AuthScreen({
 
   return (
     <main className="login">
-      <section className="login-strip" aria-label="Uma conversa no PulseChat">
-        <h1 className="login-logo">PulseChat</h1>
-
-        <div className="login-panel">
-          <p className="login-caption">Sexta, 18h02...</p>
-          <p className="login-line from-left">Partiu praia amanhã?</p>
-          <p className="login-line from-right">Só se você levar o guarda-sol!</p>
-          <div className="login-cast" aria-hidden="true">
-            <svg viewBox="0 0 120 130">
-              <path d="M8 130c0-30 20-44 48-44s50 14 50 44" fill="#ffd23f" />
-              <path d="M46 72h22v20q-11 9-22 0z" fill="#e8a47c" />
-              <circle cx="57" cy="50" r="30" fill="#e8a47c" />
-              <path d="M27 52C20 18 42 8 60 10c22 0 32 18 27 38-10-2-18-8-22-16-8 10-22 14-38 20z" fill="#3b1d6e" />
-              <path d="M52 50v7M74 50v7" />
-              <path d="M54 66q10 9 19-1" fill="none" />
-            </svg>
-            <svg viewBox="0 0 120 130">
-              <path d="M14 130c0-30 20-44 50-44s48 14 48 44" fill="#5ad1c8" />
-              <path d="M52 72h22v20q-11 9-22 0z" fill="#9b5f3f" />
-              <circle cx="35" cy="40" r="17" fill="#ff8fa3" />
-              <circle cx="90" cy="40" r="17" fill="#ff8fa3" />
-              <circle cx="62" cy="24" r="19" fill="#ff8fa3" />
-              <circle cx="63" cy="52" r="29" fill="#9b5f3f" />
-              <path d="M46 50v7M68 50v7" />
-              <path d="M46 64q11 13 22 0z" fill="#fffdf5" />
-            </svg>
+      <section className="login-scene">
+        <h1><Brand /></h1>
+        <div className="login-lines">
+          <p>Partiu praia amanhã?</p>
+          <p className="is-reply">Só se você levar o guarda-sol!</p>
+        </div>
+        <div className="login-moods">
+          <span id="login-moods-label">Escolha a atmosfera</span>
+          <div role="group" aria-labelledby="login-moods-label">
+            {ATMOSPHERES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={item.name}
+                aria-pressed={item.id === atmosphere}
+                title={item.name}
+                onClick={() => setAtmosphere(item.id)}
+              >
+                <i data-atmosphere={item.id} />
+              </button>
+            ))}
           </div>
         </div>
       </section>
 
       <section className="login-form-panel">
-        <h2>{isLogin ? "E aí, de volta na área?" : "Entre para a história"}</h2>
+        <h2>{isLogin ? "Entre na conversa" : "Crie sua conta"}</h2>
         <p className="login-sub">
           {isLogin
             ? "Mensagens, grupos e chamadas com seus amigos."

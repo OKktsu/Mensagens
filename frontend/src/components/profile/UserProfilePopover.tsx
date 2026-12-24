@@ -60,7 +60,7 @@ export function UserProfilePopover({
         <div
           className="profile-preview-banner"
           style={{
-            backgroundColor: user.bannerColor || "#7c3aed",
+            backgroundColor: user.bannerColor || "var(--fill)",
             backgroundImage: user.bannerUrl ? `url(${user.bannerUrl})` : undefined,
             backgroundSize: "cover",
             backgroundPosition: "center",
@@ -84,7 +84,7 @@ export function UserProfilePopover({
             ) : (
               <div
                 className="profile-preview-avatar-fallback"
-                style={{ backgroundColor: faceColor(user.name) }}
+                style={{ background: faceColor(user.name) }}
               >
                 {initial}
               </div>

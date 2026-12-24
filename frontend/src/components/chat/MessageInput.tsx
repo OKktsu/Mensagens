@@ -313,7 +313,7 @@ export function MessageInput({
 
         {/* INDICADOR DE UPLOAD EM ANDAMENTO */}
         {isUploading && (
-          <div className="input-reply-banner" style={{ borderLeftColor: "#a855f7", background: "rgba(168, 85, 247, 0.08)" }}>
+          <div className="input-reply-banner">
             <div className="upload-progress-chip">
               <div className="upload-spinner-ring" />
               <span>Enviando arquivo...</span>
