@@ -3,11 +3,8 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const supabaseUrl = process.env.SUPABASE_URL || "https://wfypudlegwvqtpknvsxt.supabase.co";
-const supabaseServiceKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.SUPABASE_KEY ||
-  "sb_secret_b918TeQ6HsACGKH0FSgy0w_qOHiZ7qJ";
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY;
 export const STORAGE_BUCKET = process.env.SUPABASE_BUCKET || "chat-uploads";
 
 let supabaseInstance: SupabaseClient | null = null;
@@ -15,7 +12,7 @@ let supabaseInstance: SupabaseClient | null = null;
 export function getSupabaseClient(): SupabaseClient {
   if (!supabaseInstance) {
     if (!supabaseUrl || !supabaseServiceKey) {
-      console.warn("[Supabase] SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não definidos.");
+      throw new Error("SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não definidos.");
     }
     supabaseInstance = createClient(supabaseUrl, supabaseServiceKey, {
       auth: {

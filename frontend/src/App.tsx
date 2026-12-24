@@ -43,6 +43,7 @@ import { FriendRequestsModal } from "./components/sidebar/FriendRequestsModal";
 import { ForwardMessageModal } from "./components/chat/ForwardMessageModal";
 import { IncomingCallModal } from "./components/call/IncomingCallModal";
 import { ActiveCallModal } from "./components/call/ActiveCallModal";
+import { RemoteAudio } from "./components/call/RemoteAudio";
 import { GroupCallModal } from "./components/call/GroupCallModal";
 import { MinimizedCallWidget } from "./components/call/MinimizedCallWidget";
 import { ImageLightbox } from "./components/chat/ImageLightbox";
@@ -388,7 +389,13 @@ export function App() {
       return;
     }
 
-    refreshFriendData(token).catch(() => {
+    const authToken = token;
+
+    // Uma amizade nova também cria a conversa, então a lista precisa vir junto.
+    Promise.all([
+      refreshFriendData(authToken),
+      getConversations(authToken).then((response) => setConversations(response.conversations)),
+    ]).catch(() => {
       setChatError("Nao foi possivel atualizar seus amigos e pedidos.");
     });
   }, [refreshFriendData, token]);
@@ -404,6 +411,9 @@ export function App() {
     onUserStatus: handleUserStatus,
     onUserProfileUpdated: handleUserProfileUpdated,
     onConversationRead: handleConversationRead,
+    onConversationRequestReceived: handleFriendDataChanged,
+    onFriendshipCreated: handleFriendDataChanged,
+    onConversationCreated: handleFriendDataChanged,
   });
 
   const loadCalls = useCallback(async (authToken: string) => {
@@ -1445,6 +1455,8 @@ export function App() {
         onLogout={logout}
         onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
         onOpenSearch={() => setIsSearchOpen(true)}
+        pendingRequestCount={receivedRequests.length}
+        onOpenFriendRequests={() => setIsFriendRequestsOpen(true)}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         onOpenSettings={() => setIsProfileModalOpen(true)}
         isMicMuted={currentMicMuted}
@@ -1608,6 +1620,10 @@ export function App() {
           onReject={rejectCall}
         />
       )}
+
+      {groupRemoteParticipants.map((participant) => (
+        <RemoteAudio key={participant.userId} stream={participant.stream} muted={isGroupDeafened} />
+      ))}
 
       {lightboxImage && (
         <ImageLightbox src={lightboxImage} onClose={() => setLightboxImage(null)} />

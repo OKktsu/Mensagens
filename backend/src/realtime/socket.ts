@@ -265,24 +265,24 @@ export function setupSocketServer(socketServer: Server) {
 
       if (call.participants.size === 0) {
         activeGroupCalls.delete(conversationId);
-        io?.to(getConversationRoom(conversationId)).emit("group-call:status", {
-          conversationId,
-          isActive: false,
-          participantCount: 0,
-        });
-      } else {
-        io?.to(getConversationRoom(conversationId)).emit("group-call:status", {
-          conversationId,
-          isActive: true,
-          callType: call.callType,
-          initiatorName: call.initiatorName,
-          participantCount: call.participants.size,
-        });
       }
+      void emitGroupCallStatus(conversationId);
     };
 
-    socket.on("group-call:join", (payload: { conversationId: string; callType?: "audio" | "video" }) => {
+    // Quem entra no app com uma chamada já em andamento também recebe o aviso
+    for (const conversationId of activeGroupCalls.keys()) {
+      isConversationMember(conversationId, userId)
+        .then((isMember) => {
+          if (isMember) socket.emit("group-call:status", getGroupCallStatus(conversationId));
+        })
+        .catch((error) => console.error("[Group Call] Falha ao avisar chamada ativa:", error));
+    }
+
+    socket.on("group-call:join", async (payload: { conversationId: string; callType?: "audio" | "video" }) => {
       if (!payload?.conversationId) return;
+
+      const isMember = await isConversationMember(payload.conversationId, userId).catch(() => false);
+      if (!isMember || !socket.connected) return;
 
       const callType = payload.callType ?? "video";
       let call = activeGroupCalls.get(payload.conversationId);
@@ -325,13 +325,7 @@ export function setupSocketServer(socketServer: Server) {
         callType: call.callType,
       });
 
-      io?.to(getConversationRoom(payload.conversationId)).emit("group-call:status", {
-        conversationId: payload.conversationId,
-        isActive: true,
-        callType: call.callType,
-        initiatorName: call.initiatorName,
-        participantCount: call.participants.size,
-      });
+      void emitGroupCallStatus(payload.conversationId);
     });
 
     socket.on("group-call:signal", (payload: {
@@ -406,6 +400,41 @@ export function setupSocketServer(socketServer: Server) {
     });
   });
 
+}
+
+async function isConversationMember(conversationId: string, userId: string) {
+  const member = await prisma.conversationMember.findFirst({
+    where: { conversationId, userId },
+    select: { userId: true },
+  });
+  return Boolean(member);
+}
+
+function getGroupCallStatus(conversationId: string) {
+  const call = activeGroupCalls.get(conversationId);
+  if (!call) {
+    return { conversationId, isActive: false, participantCount: 0 };
+  }
+  return {
+    conversationId,
+    isActive: true,
+    callType: call.callType,
+    initiatorName: call.initiatorName,
+    participantCount: call.participants.size,
+  };
+}
+
+async function emitGroupCallStatus(conversationId: string) {
+  try {
+    const members = await prisma.conversationMember.findMany({
+      where: { conversationId },
+      select: { userId: true },
+    });
+    const status = getGroupCallStatus(conversationId);
+    members.forEach((member) => io?.to(`user:${member.userId}`).emit("group-call:status", status));
+  } catch (error) {
+    console.error("[Group Call] Falha ao avisar os membros:", error);
+  }
 }
 
 export async function emitMessageCreated(message: MessagePayload) {
@@ -521,4 +550,10 @@ export function emitConversationRequestReceived(receiverId: string) {
 
 export function emitFriendshipCreated(userId: string) {
   io?.to("user:" + userId).emit("friendship:created");
+}
+
+export function emitConversationCreated(userIds: string[]) {
+  for (const userId of userIds) {
+    io?.to("user:" + userId).emit("conversation:created");
+  }
 }

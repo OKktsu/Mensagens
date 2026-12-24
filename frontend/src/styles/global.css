@@ -13093,3 +13093,113 @@ a.details-doc-action-btn:visited {
 
 
 
+
+/* Pedidos de amizade: aviso na barra lateral e cartões do modal */
+.sidebar-requests-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  border-radius: 10px;
+  background: rgba(139, 92, 246, 0.14);
+  color: #ede9fe;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-requests-notice:hover {
+  background: rgba(139, 92, 246, 0.24);
+}
+
+.sidebar-requests-notice .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.sidebar-requests-notice-action {
+  margin-left: auto;
+  color: #c4b5fd;
+}
+
+.friend-req-person {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.friend-req-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.friend-req-name,
+.friend-req-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friend-req-name {
+  color: #f1f5f9;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.friend-req-email,
+.friend-req-status {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.friend-req-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.friend-req-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid rgba(244, 63, 94, 0.3);
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.1);
+  color: #fb7185;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Tela de login: coluna de recursos */
+.pulse-auth-features {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.pulse-auth-features li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.pulse-auth-features .material-symbols-outlined {
+  color: #a78bfa;
+  font-size: 22px;
+}

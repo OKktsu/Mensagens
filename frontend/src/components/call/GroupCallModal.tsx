@@ -59,6 +59,7 @@ function RemoteTile({
         ref={videoRef}
         autoPlay
         playsInline
+        muted
         className={`pulse-grid-video ${!hasVideo ? "hidden" : ""} ${isSpotlight ? "screen-share" : ""}`}
       />
       {!hasVideo && (
