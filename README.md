@@ -1,133 +1,66 @@
 # Mensagens
 
-Aplicação de mensagens em tempo real: conversas diretas, grupos, pedidos de amizade e chamadas de voz e vídeo pelo navegador.
+Chat em tempo real no navegador, com conversas diretas, grupos e chamadas de voz e vídeo.
 
-Demo: https://frontend-beta-kohl-59.vercel.app/
+**[Abrir a demonstração](https://frontend-beta-kohl-59.vercel.app/)** · entre com `ana@example.com` ou `bruno@example.com`, senha `demo1234`
 
-- **Back-end:** API REST em Node.js + Express + TypeScript, separada em rotas, controllers e serviços, com Prisma e PostgreSQL (Supabase).
-- **Tempo real:** mensagens novas entregues por Socket.IO; chamadas por WebRTC.
-- **Autenticação:** JWT + bcrypt.
-- **Deploy:** front-end na Vercel e API no Render.
+O servidor gratuito dorme quando ninguém usa, então o primeiro acesso pode demorar até um minuto.
 
-## Stack atual
+![Conversa em grupo no Mensagens](docs/tela.webp)
 
-- Frontend: React + Vite + TypeScript
-- Backend: Node.js + Express + TypeScript
-- Banco de dados: PostgreSQL (Supabase)
-- ORM: Prisma
-- Tempo real: Socket.IO
-- Autenticacao: JWT + bcrypt
+## O que dá para fazer
 
-## Direcao para portfolio
+- Adicionar amigos por pedido, conversar em particular e criar grupos
+- Enviar fotos, arquivos e mensagens de voz
+- Responder, reagir, encaminhar, fixar e favoritar mensagens
+- Fazer chamadas de voz e vídeo
+- Escolher entre seis paletas de cor para o sistema inteiro
 
-O projeto comeca pequeno, mas a arquitetura foi pensada para permitir uma publicacao futura:
+## Como funciona
 
-- PostgreSQL (Supabase) como banco principal em desenvolvimento e producao.
-- Redis como camada futura para dados temporarios, como online, digitando e cache.
-- Variaveis de ambiente para separar configuracao local e producao.
-- Autenticacao atual com email/senha, com espaco para login social depois.
+- **Mensagens:** a API salva no PostgreSQL e avisa quem está na conversa por Socket.IO.
+- **Chamadas:** o Socket.IO só apresenta os dois lados. Voz e vídeo vão por WebRTC, de um navegador ao outro.
+- **API:** Express separado em rotas, controllers e serviços, com autenticação por JWT e senhas com bcrypt.
+- **Arquivos:** ficam no Supabase Storage.
 
-## Estrutura
+## Tecnologias
 
-```txt
-Mensagens/
-  docs/
-  frontend/
-  backend/
-```
+React, TypeScript e Vite no front-end. Node.js, Express, Socket.IO, Prisma e PostgreSQL no back-end. O front-end está na Vercel, a API no Render e o banco no Supabase.
 
-## Estado atual
+## Como rodar
 
-- Backend REST com cadastro, login, usuarios, conversas e mensagens.
-- Frontend React integrado com a API.
-- Token JWT salvo no navegador para acessar rotas protegidas.
-- Mensagens novas entregues em tempo real com Socket.IO.
-- Banco configurado para PostgreSQL (Supabase) com `DATABASE_URL` e `DIRECT_URL`.
-- API preparada para deploy no Render conectada ao Supabase.
+Você precisa de Node.js, pnpm e um banco PostgreSQL.
 
-## Proximos passos
+1. Instale as dependências:
 
-1. Criar um projeto no [Supabase](https://supabase.com).
-2. Instalar as dependencias com `pnpm install`.
-3. Configurar os arquivos `.env` do backend (com as credenciais do Supabase) e do frontend.
-4. Rodar as migracoes no Supabase (`pnpm --dir backend prisma:migrate:deploy` ou `prisma:migrate`).
-5. Rodar backend e frontend em modo desenvolvimento.
+   ```bash
+   pnpm install
+   ```
 
-```txt
-pnpm install
-copy backend\.env.example backend\.env
-copy frontend\.env.example frontend\.env
-pnpm --dir backend prisma:generate
-pnpm --dir backend prisma:migrate:deploy
-pnpm dev:backend
-pnpm dev:frontend
-```
+2. Crie os arquivos de configuração e preencha com os seus dados:
 
-## Variaveis de ambiente
+   ```bash
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env
+   ```
 
-Backend (`backend/.env`):
+3. Prepare o banco:
 
-```txt
-# Supabase Connection Pooling (porta 6543)
-DATABASE_URL="postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true"
+   ```bash
+   pnpm --dir backend prisma:generate
+   pnpm --dir backend prisma:migrate:deploy
+   ```
 
-# Supabase Direct Connection (porta 5432 - migracoes)
-DIRECT_URL="postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres"
+4. Rode a API e o front-end, cada um em um terminal:
 
-JWT_SECRET="troque-este-segredo"
-PORT=3333
-FRONTEND_URLS="http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174"
-```
+   ```bash
+   pnpm dev:backend
+   ```
 
-Frontend:
+   ```bash
+   pnpm dev:frontend
+   ```
 
-```txt
-VITE_API_URL="http://localhost:3333"
-```
+Abra `http://localhost:5173`. A API responde em `http://localhost:3333`.
 
-## Publicacao do frontend na Vercel
-
-O frontend esta preparado para publicacao na Vercel usando o arquivo `frontend/vercel.json`.
-
-Configuracao esperada:
-
-```txt
-Root directory: frontend
-Build command: pnpm build
-Install command: pnpm install --frozen-lockfile
-Output directory: dist
-```
-
-Se a Vercel mostrar `vite: command not found`, o projeto provavelmente esta com Root Directory na raiz do repositorio ou com Build Command sobrescrito para `vite build`. Ajuste o projeto da Vercel para usar `frontend` como Root Directory e rode um novo deploy.
-
-Crie a variavel `VITE_API_URL` na Vercel com a URL publica da API. Enquanto a API nao estiver publicada, o frontend hospedado carrega a interface, mas login e mensagens ainda dependem do backend local.
-
-## Publicacao da API no Render
-
-A API esta preparada para publicacao no Render usando `render.yaml`.
-
-O Blueprint cria:
-
-- Um Web Service para `backend`.
-- `DATABASE_URL` conectando ao pooling do Supabase (porta 6543).
-- `DIRECT_URL` conectando à conexão direta do Supabase (porta 5432) para as migrações.
-- `JWT_SECRET` gerado automaticamente.
-- `FRONTEND_URLS` como variavel manual, onde deve entrar a URL do frontend publicado na Vercel.
-
-Comandos usados pelo Render:
-
-```txt
-Build: pnpm install --frozen-lockfile && pnpm --dir backend prisma:generate && pnpm --dir backend build
-Pre-deploy: pnpm --dir backend prisma:migrate:deploy
-Start: pnpm --dir backend start
-```
-
-O arquivo `backend/prisma/init.sql` registra o SQL inicial das tabelas do banco.
-
-Mais detalhes estao em `docs/architecture.md`.
-
-## Amizades e pedidos
-
-Usuarios nao iniciam uma conversa apenas por existirem no sistema. A busca global permite encontrar uma pessoa e enviar um pedido. Quando o pedido e aceito, o sistema cria uma amizade reciproca e uma conversa direta.
-
-A lista usada para DMs e para criar grupos contem apenas amigos. Pedidos pendentes expiram em sete dias.
+As decisões do projeto estão em [docs/architecture.md](docs/architecture.md), e a publicação da API está descrita em [render.yaml](render.yaml).
