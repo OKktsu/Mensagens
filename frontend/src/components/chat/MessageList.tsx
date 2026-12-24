@@ -1,7 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, Fragment } from "react";
 import type { Message, Conversation } from "../../services/api";
 import { MessageItem } from "./MessageItem";
-import { formatDateDivider, isSameDay, getConversationTitle, getConversationInitial } from "../../utils/chat-helpers";
+import { formatDateDivider, isSameDay, getConversationTitle, isGroupConversation } from "../../utils/chat-helpers";
+
+// Mensagens seguidas da mesma pessoa, dentro deste intervalo, viram um bloco só.
+const GROUPING_MS = 5 * 60 * 1000;
 
 type MessageListProps = {
   messages: Message[];
@@ -23,6 +26,7 @@ type MessageListProps = {
   onReaction?: (messageId: string, emoji: string) => void;
   onToggleStar?: (messageId: string) => void;
   onPin?: (messageId: string) => void;
+  onUnpin?: () => void;
   onUserClick?: (user: import("../../services/api").User) => void;
   onRetryMessage?: (message: Message) => void;
 };
@@ -97,9 +101,13 @@ export function MessageList({
   onReaction,
   onToggleStar,
   onPin,
+  onUnpin,
   onUserClick,
   onRetryMessage,
 }: MessageListProps) {
+  const [isFarFromEnd, setIsFarFromEnd] = useState(false);
+  const [newWhileAway, setNewWhileAway] = useState(0);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -140,6 +148,9 @@ export function MessageList({
 
     const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
     
+    setIsFarFromEnd(distanceFromBottom > 240);
+    if (distanceFromBottom <= 30) setNewWhileAway(0);
+
     // Se o usuário rolou para cima (mais de 80px do fundo), trava auto-scrolls indesejados
     if (distanceFromBottom > 80) {
       isUserInteractingRef.current = true;
@@ -177,6 +188,8 @@ export function MessageList({
       prevMessageCountRef.current = conversationMessages.length;
       prevFirstMessageIdRef.current = conversationMessages[0]?.id ?? null;
       isUserInteractingRef.current = false;
+      setIsFarFromEnd(false);
+      setNewWhileAway(0);
 
       if (!isLoading && conversationMessages.length > 0) {
         scrollToBottom(false);
@@ -237,6 +250,8 @@ export function MessageList({
         scrollToBottom(true);
       } else if (!isUserInteractingRef.current) {
         scrollToBottom(true);
+      } else {
+        setNewWhileAway((count) => count + currentCount - prevCount);
       }
     } else if (currentCount > 0 && !isUserInteractingRef.current) {
       // Primeira carga de mensagens
@@ -260,7 +275,7 @@ export function MessageList({
       <div className="stitch-empty-messages-pane">
         <span className="material-symbols-outlined stitch-empty-hero-icon">forum</span>
         <h3 className="stitch-empty-title">Nenhuma conversa selecionada</h3>
-        <p className="stitch-empty-subtitle">Selecione uma conversa ao lado para começar a interagir.</p>
+        <p className="stitch-empty-subtitle">Escolha alguém na lista ao lado ou comece uma conversa pelo botão +.</p>
       </div>
     );
   }
@@ -292,12 +307,11 @@ export function MessageList({
           {/* Banner de início de conversa (só exibido quando não há mais histórico anterior) */}
           {!hasMore && (
             <div className="stitch-conversation-starter-card">
-              <div className="starter-avatar-circle">
-                <span>{getConversationInitial(conversation, currentUserId)}</span>
-              </div>
               <h2 className="starter-title">{getConversationTitle(conversation, currentUserId)}</h2>
               <p className="starter-description">
-                Este é o início da sua história de mensagens com <strong>{getConversationTitle(conversation, currentUserId)}</strong>.
+                {isGroupConversation(conversation)
+                  ? "Aqui começa a conversa do grupo."
+                  : "Aqui começa a conversa de vocês."}
               </p>
             </div>
           )}
@@ -310,6 +324,12 @@ export function MessageList({
             const isPinned = Boolean(pinnedMessageId && message.id === pinnedMessageId);
             const prevMessage = index > 0 ? conversationMessages[index - 1] : null;
             const showDateDivider = !prevMessage || !isSameDay(prevMessage.createdAt, message.createdAt);
+            const isContinuation =
+              !showDateDivider &&
+              prevMessage?.sender?.id === message.sender?.id &&
+              !message.replyTo &&
+              !message.isForwarded &&
+              new Date(message.createdAt).getTime() - new Date(prevMessage!.createdAt).getTime() < GROUPING_MS;
 
             return (
               <Fragment key={message.id}>
@@ -324,6 +344,7 @@ export function MessageList({
                   isMine={isMine}
                   isRead={isRead}
                   isPinned={isPinned}
+                  isContinuation={isContinuation}
                   token={token}
                   onImageClick={onImageClick}
                   onPdfClick={onPdfClick}
@@ -334,6 +355,7 @@ export function MessageList({
                   onReaction={onReaction}
                   onToggleStar={onToggleStar}
                   onPin={onPin}
+                  onUnpin={onUnpin}
                   onJumpToQuotedMessage={handleJumpToMessage}
                   onUserClick={onUserClick}
                   onRetry={onRetryMessage}
@@ -344,6 +366,24 @@ export function MessageList({
           <div ref={bottomRef} style={{ height: 1 }} />
         </div>
       </div>
+
+      {isFarFromEnd && (
+        <button
+          type="button"
+          className={`scroll-to-end-btn ${newWhileAway > 0 ? "has-new" : ""}`}
+          onClick={() => {
+            isUserInteractingRef.current = false;
+            setNewWhileAway(0);
+            scrollToBottom(true);
+          }}
+          aria-label="Ir para a última mensagem"
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span>
+          {newWhileAway > 0 && (
+            <span>{newWhileAway === 1 ? "1 mensagem nova" : `${newWhileAway} mensagens novas`}</span>
+          )}
+        </button>
+      )}
     </div>
   );
 }

@@ -1,50 +1,44 @@
 import { useMemo } from "react";
-import type { User, Conversation, CallRecord, AuthUser } from "../../services/api";
+import type { Conversation, CallRecord, AuthUser } from "../../services/api";
+import { isGroupConversation } from "../../utils/chat-helpers";
 import { SidebarHeader, SidebarTab } from "./SidebarHeader";
-import { PeopleSearch } from "./PeopleSearch";
 import { ConversationList } from "./ConversationList";
 import { CallList } from "./CallList";
 import { ProfileDock } from "./ProfileDock";
 
 type SidebarProps = {
-  users: User[];
-  userSearchText: string;
-  onSearchChange: (text: string) => void;
-  onSelectUser: (userId: string) => void;
   conversations: Conversation[];
   selectedConversationId: string | null;
   currentUserId: string;
-  currentUser?: AuthUser | null;
+  currentUser: AuthUser;
   typingMap?: Record<string, string[]>;
   onlineUserIds?: Set<string>;
   activeTab: SidebarTab;
   onTabChange: (tab: SidebarTab) => void;
   calls: CallRecord[];
   isLoading?: boolean;
+  loadError?: string;
+  onRetryLoad?: () => void;
   onStartVoiceCall: (userId: string, userName: string, conversationId?: string) => void;
   onStartVideoCall: (userId: string, userName: string, conversationId?: string) => void;
   onSelectConversation: (conversationId: string) => void;
   onLogout: () => void;
   onOpenCreateGroup: () => void;
-  onOpenSearch?: () => void;
+  onOpenSearch: () => void;
+  onOpenNewChat: () => void;
   pendingRequestCount?: number;
-  onOpenFriendRequests?: () => void;
-  onOpenProfile?: () => void;
-  onOpenSettings?: () => void;
-  isMicMuted?: boolean;
-  isAudioMuted?: boolean;
-  isVideoOff?: boolean;
-  isInCall?: boolean;
-  onToggleMic?: () => void;
-  onToggleAudio?: () => void;
-  onToggleVideo?: () => void;
+  onOpenFriendRequests: () => void;
+  onOpenProfile: () => void;
+  isMicMuted: boolean;
+  isAudioMuted: boolean;
+  isVideoOff: boolean;
+  isInCall: boolean;
+  onToggleMic: () => void;
+  onToggleAudio: () => void;
+  onToggleVideo: () => void;
 };
 
 export function Sidebar({
-  users,
-  userSearchText,
-  onSearchChange,
-  onSelectUser,
   conversations,
   selectedConversationId,
   currentUserId,
@@ -55,16 +49,18 @@ export function Sidebar({
   onTabChange,
   calls,
   isLoading = false,
+  loadError,
+  onRetryLoad,
   onStartVoiceCall,
   onStartVideoCall,
   onSelectConversation,
   onLogout,
   onOpenCreateGroup,
   onOpenSearch,
+  onOpenNewChat,
   pendingRequestCount = 0,
   onOpenFriendRequests,
   onOpenProfile,
-  onOpenSettings,
   isMicMuted,
   isAudioMuted,
   isVideoOff,
@@ -73,57 +69,40 @@ export function Sidebar({
   onToggleAudio,
   onToggleVideo,
 }: SidebarProps) {
-  // Contadores de DMs e Squads para as pílulas de navegação
-  const { dmCount, squadCount } = useMemo(() => {
-    let dms = 0;
-    let squads = 0;
-    for (const c of conversations) {
-      if (c.title || c.members.length > 2) {
-        squads += 1;
-      } else {
-        dms += 1;
-      }
+  // As abas mostram mensagens não lidas, não o total de conversas.
+  const { unreadChats, unreadGroups } = useMemo(() => {
+    let all = 0;
+    let groups = 0;
+    for (const conversation of conversations) {
+      const unread = conversation.unreadCount ?? 0;
+      all += unread;
+      if (isGroupConversation(conversation)) groups += unread;
     }
-    return { dmCount: dms, squadCount: squads };
+    return { unreadChats: all, unreadGroups: groups };
   }, [conversations]);
 
-  const isCallView = activeTab === "calls";
-  const isPeopleView = activeTab === "all";
-
   return (
-    <aside className="sidebar">
-      {/* Header Superior com Abas e Novo Chat */}
+    <aside className="sidebar" aria-label="Conversas">
       <SidebarHeader
         activeTab={activeTab}
         onTabChange={onTabChange}
         onOpenCreateGroup={onOpenCreateGroup}
         onOpenSearch={onOpenSearch}
-        onOpenSettings={onOpenSettings}
-        dmCount={dmCount}
-        squadCount={squadCount}
+        onOpenNewChat={onOpenNewChat}
+        onOpenFriendRequests={onOpenFriendRequests}
+        unreadChats={unreadChats}
+        unreadGroups={unreadGroups}
       />
 
       {pendingRequestCount > 0 && (
         <button type="button" className="sidebar-requests-notice" onClick={onOpenFriendRequests}>
-          <span className="material-symbols-outlined">person_add</span>
+          <span className="material-symbols-outlined" aria-hidden="true">person_add</span>
           <span>{pendingRequestCount === 1 ? "1 pedido de amizade" : `${pendingRequestCount} pedidos de amizade`}</span>
           <span className="sidebar-requests-notice-action">Ver</span>
         </button>
       )}
 
-      {/* Busca de Pessoas (se houver texto de busca ativo) */}
-      {userSearchText.trim() && (
-        <PeopleSearch
-          users={users}
-          searchText={userSearchText}
-          onlineUserIds={onlineUserIds}
-          onSearchChange={onSearchChange}
-          onSelectUser={onSelectUser}
-        />
-      )}
-
-      {/* Conteúdo Principal da Barra Lateral */}
-      {isCallView ? (
+      {activeTab === "calls" ? (
         <CallList
           calls={calls}
           currentUserId={currentUserId}
@@ -137,21 +116,20 @@ export function Sidebar({
           currentUserId={currentUserId}
           typingMap={typingMap}
           onlineUserIds={onlineUserIds}
-          filterTab={activeTab}
+          groupsOnly={activeTab === "groups"}
           isLoading={isLoading}
+          loadError={loadError}
+          onRetryLoad={onRetryLoad}
           onSelectConversation={onSelectConversation}
           onOpenCreateGroup={onOpenCreateGroup}
-          onOpenNewDm={() => onOpenSearch?.()}
-          onStartVoiceCall={(id, name, convId) => onStartVoiceCall(id, name, convId)}
+          onOpenNewChat={onOpenNewChat}
         />
       )}
 
-      {/* Dock Tátil de Perfil na Base */}
       <ProfileDock
-        currentUser={currentUser ?? null}
+        currentUser={currentUser}
         onLogout={onLogout}
         onOpenProfile={onOpenProfile}
-        onOpenSettings={onOpenSettings}
         isMicMuted={isMicMuted}
         isAudioMuted={isAudioMuted}
         isVideoOff={isVideoOff}

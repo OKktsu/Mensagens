@@ -28,11 +28,11 @@ function normalizeEmail(email: string) {
 
 function validateRegisterInput(name: string, email: string, password: string) {
   if (!name.trim()) {
-    throw new AppError("Nome e obrigatorio.");
+    throw new AppError("Nome é obrigatório.");
   }
 
   if (!email.includes("@")) {
-    throw new AppError("Email invalido.");
+    throw new AppError("E-mail inválido.");
   }
 
   if (password.length < 6) {
@@ -55,7 +55,7 @@ export async function registerUser(
   });
 
   if (userAlreadyExists) {
-    throw new AppError("Ja existe um usuario com esse email.", 409);
+    throw new AppError("Já existe um usuário com esse e-mail.", 409);
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
@@ -106,13 +106,13 @@ export async function loginUser(email: string, password: string): Promise<AuthRe
   });
 
   if (!user) {
-    throw new AppError("Email ou senha invalidos.", 401);
+    throw new AppError("E-mail ou senha inválidos.", 401);
   }
 
   const passwordMatches = await bcrypt.compare(password, user.passwordHash);
 
   if (!passwordMatches) {
-    throw new AppError("Email ou senha invalidos.", 401);
+    throw new AppError("E-mail ou senha inválidos.", 401);
   }
 
   return {

@@ -91,9 +91,11 @@ export function CreateGroupModal({
         aria-labelledby="modal-title"
       >
         <header className="modal-header">
-          <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[20px] text-violet-400">group_add</span>
-            <h2 id="modal-title">Criar Novo Grupo</h2>
+          <div className="friend-requests-header-left">
+            <div className="friend-requests-icon-badge">
+              <span className="material-symbols-outlined" aria-hidden="true">group_add</span>
+            </div>
+            <h2 id="modal-title" className="friend-requests-title">Novo grupo</h2>
           </div>
           <button
             type="button"
@@ -117,7 +119,7 @@ export function CreateGroupModal({
                 id="group-name-input"
                 type="text"
                 className="modal-text-input"
-                placeholder="Ex: Time de Produto, Galera do Churrasco..."
+                placeholder="Ex.: Galera do churrasco"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 autoFocus
@@ -138,7 +140,7 @@ export function CreateGroupModal({
               <span className="material-symbols-outlined modal-search-icon">search</span>
               <input
                 type="search"
-                placeholder="Filtrar por nome ou email..."
+                placeholder="Buscar por nome ou e-mail"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
                 className="modal-search-input"
@@ -225,7 +227,7 @@ export function CreateGroupModal({
               ) : (
                 <>
                   <span className="material-symbols-outlined text-[16px]">check</span>
-                  <span>Criar Grupo</span>
+                  <span>Criar grupo</span>
                 </>
               )}
             </button>

@@ -1,13 +1,16 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import type { Message, User } from "../../services/api";
 import { getMediaUrl } from "../../services/api";
-import { formatTime } from "../../utils/chat-helpers";
+import { formatTime, getMessagePreview } from "../../utils/chat-helpers";
 import { extractFirstUrl, parseTextWithLinks } from "../../utils/link-extractor";
 import { useCachedMedia } from "../../utils/media-cache";
 import { AudioPlayer } from "./AudioPlayer";
 import { LinkPreviewCard } from "./LinkPreviewCard";
+import { MessageActions } from "./MessageActions";
+import { Avatar } from "../common/Avatar";
+import { TOUCH_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 
-const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "🚀"];
+const LONG_PRESS_MS = 450;
 
 type MessageItemProps = {
   message: Message;
@@ -15,6 +18,8 @@ type MessageItemProps = {
   isMine: boolean;
   isRead?: boolean;
   isPinned?: boolean;
+  /** Mesma pessoa, logo em seguida: esconde foto e nome repetidos. */
+  isContinuation?: boolean;
   token?: string | null;
   onImageClick?: (url: string) => void;
   onPdfClick?: (url: string, fileName?: string) => void;
@@ -25,6 +30,7 @@ type MessageItemProps = {
   onReaction?: (messageId: string, emoji: string) => void;
   onToggleStar?: (messageId: string) => void;
   onPin?: (messageId: string) => void;
+  onUnpin?: () => void;
   onJumpToQuotedMessage?: (messageId: string) => void;
   onUserClick?: (user: User) => void;
   onRetry?: (message: Message) => void;
@@ -62,7 +68,8 @@ export function MessageItem({
   currentUserId,
   isMine,
   isRead,
-  isPinned,
+  isPinned = false,
+  isContinuation = false,
   token,
   onImageClick,
   onPdfClick,
@@ -73,11 +80,15 @@ export function MessageItem({
   onReaction,
   onToggleStar,
   onPin,
+  onUnpin,
   onJumpToQuotedMessage,
   onUserClick,
   onRetry,
 }: MessageItemProps) {
-  const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const [actionsMode, setActionsMode] = useState<"react" | "all" | null>(null);
+  const [actionsAnchor, setActionsAnchor] = useState<HTMLElement | null>(null);
+  const isTouch = useMediaQuery(TOUCH_QUERY);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const type = message.type || "text";
   const isDeleted = Boolean(message.isDeleted);
@@ -151,75 +162,88 @@ export function MessageItem({
     return map;
   }, [message.reactions, currentUserId]);
 
-  const getQuotedPreviewText = (replyTo: NonNullable<Message["replyTo"]>) => {
-    if (replyTo.type === "image") return "Foto anexada";
-    if (replyTo.type === "audio") return "Mensagem de voz";
-    if (replyTo.type === "file") return replyTo.fileName || "Documento anexado";
-    return replyTo.content || "";
-  };
-
-  const initial = message.sender?.name
-    ? message.sender.name.slice(0, 2).toUpperCase()
-    : "??";
-
   const isMessageExpired = Boolean(
     (message.expiresAt && secondsRemaining !== null && secondsRemaining <= 0) ||
     message.content === "Esta mensagem expirou" ||
     (isDeleted && Boolean(message.ttl || message.expiresAt))
   );
   const isTtlActive = Boolean(message.expiresAt && !isDeleted && !isMessageExpired);
+  const hasActions = !isDeleted && !isMessageExpired && !message.isOptimistic && !message.sendError;
+  const showHeader = !isContinuation;
+
+  const openActions = (mode: "react" | "all", anchor: HTMLElement | null) => {
+    setActionsAnchor(anchor);
+    setActionsMode(mode);
+  };
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => cancelLongPress, []);
 
   return (
     <div
       id={`message-${message.id}`}
-      className={`stitch-message-row group ${isTtlActive ? "has-ttl" : ""} ${isMessageExpired ? "is-expired" : ""} ${message.isOptimistic ? "is-optimistic" : ""} ${message.sendError ? "has-send-error" : ""}`}
+      className={`stitch-message-row group ${isTtlActive ? "has-ttl" : ""} ${isMessageExpired ? "is-expired" : ""} ${message.isOptimistic ? "is-optimistic" : ""} ${message.sendError ? "has-send-error" : ""} ${isContinuation ? "is-continuation" : ""} ${actionsMode ? "has-menu-open" : ""}`}
+      onTouchStart={() => {
+        if (!hasActions) return;
+        cancelLongPress();
+        longPressTimerRef.current = setTimeout(() => openActions("all", null), LONG_PRESS_MS);
+      }}
+      onTouchMove={cancelLongPress}
+      onTouchEnd={cancelLongPress}
+      onTouchCancel={cancelLongPress}
+      onContextMenu={(event) => {
+        // No celular, segurar a mensagem abre as ações no lugar do menu do navegador.
+        if (isTouch && hasActions) event.preventDefault();
+      }}
     >
-      {/* Coluna Esquerda: Avatar Squircle */}
-      <div
-        className="stitch-msg-avatar-col"
-        onClick={() => onUserClick?.(message.sender)}
-        style={{ cursor: "pointer" }}
-        title={`Ver perfil de ${message.sender.name}`}
-      >
-        <div className="stitch-msg-squircle-avatar">
-          {message.sender?.avatarUrl ? (
-            <img
-              src={message.sender.avatarUrl}
-              alt={message.sender.name}
-              className="w-full h-full object-cover rounded-full"
-            />
-          ) : (
-            <span>{initial}</span>
-          )}
-        </div>
+      <div className="stitch-msg-avatar-col">
+        {showHeader ? (
+          <button
+            type="button"
+            className="stitch-msg-avatar-btn"
+            onClick={() => onUserClick?.(message.sender)}
+            aria-label={`Ver perfil de ${message.sender.name}`}
+          >
+            <Avatar name={message.sender.name} src={message.sender.avatarUrl} size="normal" />
+          </button>
+        ) : (
+          <time className="stitch-msg-side-time" dateTime={message.createdAt}>
+            {formatTime(message.createdAt)}
+          </time>
+        )}
       </div>
 
-      {/* Coluna Central: Conteúdo da Mensagem */}
       <div className="stitch-msg-content-col">
-        {/* Linha de Cabeçalho: Nome + Badge + Timestamp + TTL + Checks */}
         <div className="stitch-msg-meta-line">
-          <span
-            className={`stitch-msg-author ${isMine ? "is-me" : "is-partner"} cursor-pointer hover:underline`}
-            onClick={() => onUserClick?.(message.sender)}
-            title={`Ver perfil de ${message.sender.name}`}
-          >
-            {message.sender.name}
-          </span>
-          {isMine ? (
-            <span className="stitch-msg-role-tag pro">PULSE PRO</span>
-          ) : (
-            <span className="stitch-msg-role-tag">AMIGO</span>
+          {showHeader && (
+            <>
+              <button
+                type="button"
+                className={`stitch-msg-author ${isMine ? "is-me" : "is-partner"}`}
+                onClick={() => onUserClick?.(message.sender)}
+              >
+                {isMine ? "Você" : message.sender.name}
+              </button>
+              <time className="stitch-msg-time" dateTime={message.createdAt}>
+                {formatTime(message.createdAt)}
+              </time>
+            </>
           )}
-          <span className="stitch-msg-time">Hoje às {formatTime(message.createdAt)}</span>
-          
+
           {/* BADGE DE AUTODESTRUIÇÃO (TTL) EM TEMPO REAL */}
           {isTtlActive && secondsRemaining !== null && (
             <span
               className={`stitch-msg-ttl-pill ${secondsRemaining <= 10 ? "urgent" : ""}`}
-              title="Esta mensagem se autodestruirá"
+              title="Mensagem temporária: some quando o tempo acabar"
             >
               <span className="material-symbols-outlined text-[13px] stitch-ttl-flame-icon">
-                local_fire_department
+                timer
               </span>
               <span>{formatRemainingTime(secondsRemaining)}</span>
             </span>
@@ -259,11 +283,11 @@ export function MessageItem({
             )
           )}
           {message.isEdited && !isDeleted && !isMessageExpired && (
-            <span className="stitch-msg-edited-tag">(editada)</span>
+            <span className="stitch-msg-edited-tag">editada</span>
           )}
           {isStarred && (
-            <span className="stitch-msg-star" title="Favorita">
-              ⭐
+            <span className="material-symbols-outlined stitch-msg-star" title="Nos seus favoritos">
+              star
             </span>
           )}
         </div>
@@ -278,20 +302,19 @@ export function MessageItem({
 
         {/* Bloco de Citação / Resposta */}
         {message.replyTo && !isDeleted && !isMessageExpired && (
-          <div
+          <button
+            type="button"
             className="stitch-msg-reply-quote"
             onClick={() => onJumpToQuotedMessage?.(message.replyTo!.id)}
-            role="button"
-            tabIndex={0}
             title="Ir para a mensagem citada"
           >
             <strong className="stitch-quote-author">
-              {message.replyTo.sender.name}:
+              {message.replyTo.sender.id === currentUserId ? "Você" : message.replyTo.sender.name}
             </strong>
             <span className="stitch-quote-text">
-              {getQuotedPreviewText(message.replyTo)}
+              {getMessagePreview(message.replyTo)}
             </span>
-          </div>
+          </button>
         )}
 
         {/* Corpo da Mensagem */}
@@ -424,123 +447,77 @@ export function MessageItem({
                 type="button"
                 className={`stitch-reaction-chip ${data.hasMine ? "reacted" : ""}`}
                 onClick={() => onReaction?.(message.id, emoji)}
-                title={`${data.count} reaç${data.count === 1 ? "ão" : "ões"}`}
+                aria-pressed={data.hasMine}
+                title={data.hasMine ? "Tirar minha reação" : "Reagir também"}
               >
                 <span className="stitch-reaction-emoji">{emoji}</span>
                 <span className="stitch-reaction-count">{data.count}</span>
               </button>
             ))}
-            <button
-              type="button"
-              className="stitch-reaction-add-btn"
-              onClick={() => setShowReactionPicker((prev) => !prev)}
-              title="Adicionar Reação"
-            >
-              <span className="material-symbols-outlined text-[14px]">
-                add_reaction
-              </span>
-            </button>
           </div>
         )}
       </div>
 
-      {/* Barra de Ações Flutuante no Hover (Discord Toolbar) */}
-      {!isDeleted && !message.isOptimistic && !message.sendError && (
+      {/* Com mouse: atalhos ao passar por cima. No toque: um botão discreto (segurar a mensagem também abre). */}
+      {hasActions && (
         <div className="stitch-msg-hover-toolbar">
-          {showReactionPicker && (
-            <div className="stitch-hover-quick-emojis">
-              {QUICK_REACTIONS.map((emoji) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  className="stitch-quick-emoji-btn"
-                  onClick={() => {
-                    onReaction?.(message.id, emoji);
-                    setShowReactionPicker(false);
-                  }}
-                >
-                  {emoji}
-                </button>
-              ))}
-            </div>
+          {!isTouch && (
+            <>
+              <button
+                type="button"
+                className="stitch-hover-btn"
+                onClick={(event) => openActions("react", event.currentTarget)}
+                title="Reagir"
+                aria-label="Reagir"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">add_reaction</span>
+              </button>
+              <button
+                type="button"
+                className="stitch-hover-btn"
+                onClick={() => onReply?.(message)}
+                title="Responder"
+                aria-label="Responder"
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">reply</span>
+              </button>
+            </>
           )}
-
           <button
             type="button"
             className="stitch-hover-btn"
-            onClick={() => setShowReactionPicker((prev) => !prev)}
-            title="Adicionar Reação"
+            onClick={(event) => openActions("all", event.currentTarget)}
+            title="Mais ações"
+            aria-label="Mais ações"
+            aria-haspopup="dialog"
           >
-            <span className="material-symbols-outlined text-[16px]">add_reaction</span>
+            <span className="material-symbols-outlined" aria-hidden="true">more_horiz</span>
           </button>
-
-          <button
-            type="button"
-            className="stitch-hover-btn"
-            onClick={() => onReply?.(message)}
-            title="Responder"
-          >
-            <span className="material-symbols-outlined text-[16px]">reply</span>
-          </button>
-
-          <button
-            type="button"
-            className={`stitch-hover-btn ${isPinned ? "is-active" : ""}`}
-            onClick={() => onPin?.(message.id)}
-            title={isPinned ? "Desafixar" : "Fixar"}
-          >
-            <span className="material-symbols-outlined text-[16px]">push_pin</span>
-          </button>
-
-          <button
-            type="button"
-            className={`stitch-hover-btn ${isStarred ? "is-starred" : ""}`}
-            onClick={() => onToggleStar?.(message.id)}
-            title={isStarred ? "Desfavoritar" : "Favoritar"}
-          >
-            <span className="material-symbols-outlined text-[16px]">
-              {isStarred ? "star" : "star_outline"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="stitch-hover-btn"
-            onClick={() => onForward?.(message)}
-            title="Encaminhar"
-          >
-            <span className="material-symbols-outlined text-[16px]">forward</span>
-          </button>
-
-          {isMine && type === "text" && (
-            <button
-              type="button"
-              className="stitch-hover-btn"
-              onClick={() => onEdit?.(message)}
-              title="Editar"
-            >
-              <span className="material-symbols-outlined text-[16px]">edit</span>
-            </button>
-          )}
-
-          {isMine && (
-            <button
-              type="button"
-              className="stitch-hover-btn danger"
-              onClick={() => {
-                if (window.confirm("Deseja apagar esta mensagem para todos?")) {
-                  onDelete?.(message.id);
-                }
-              }}
-              title="Apagar mensagem"
-            >
-              <span className="material-symbols-outlined text-[16px]">delete</span>
-            </button>
-          )}
         </div>
+      )}
+
+      {actionsMode && (
+        <MessageActions
+          anchor={actionsAnchor}
+          mode={actionsMode}
+          myReactions={
+            new Set(Array.from(groupedReactions).filter(([, data]) => data.hasMine).map(([emoji]) => emoji))
+          }
+          text={type === "text" ? message.content : undefined}
+          isMine={isMine}
+          isPinned={isPinned}
+          isStarred={isStarred}
+          canEdit={isMine && type === "text"}
+          onReaction={(emoji) => onReaction?.(message.id, emoji)}
+          onReply={() => onReply?.(message)}
+          onForward={() => onForward?.(message)}
+          onTogglePin={() => (isPinned ? onUnpin?.() : onPin?.(message.id))}
+          onToggleStar={() => onToggleStar?.(message.id)}
+          onEdit={() => onEdit?.(message)}
+          onDelete={() => onDelete?.(message.id)}
+          onClose={() => setActionsMode(null)}
+        />
       )}
     </div>
   );
 }
-
-

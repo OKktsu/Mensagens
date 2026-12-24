@@ -132,8 +132,8 @@ export function ChatDetailsSidebar({
     );
   }, [messages, conversation?.pinnedMessageId]);
 
-  // 5. Membros do Squad
-  const squadMembers = useMemo(() => {
+  // 5. Pessoas do grupo
+  const groupMembers = useMemo(() => {
     if (!conversation || !isGroup) return [];
     return conversation.members;
   }, [conversation, isGroup]);
@@ -150,11 +150,11 @@ export function ChatDetailsSidebar({
       case "pinned":
         return pinnedMessages.length;
       case "members":
-        return squadMembers.length;
+        return groupMembers.length;
       default:
         return 0;
     }
-  }, [viewMode, mediaMessages.length, docMessages.length, linkItems.length, pinnedMessages.length, squadMembers.length]);
+  }, [viewMode, mediaMessages.length, docMessages.length, linkItems.length, pinnedMessages.length, groupMembers.length]);
 
   // Scroll Infinito: carrega mais 20 itens ao aproximar do final
   const handleScroll = useCallback(() => {
@@ -176,17 +176,17 @@ export function ChatDetailsSidebar({
   if (!isOpen || !conversation) return null;
 
   const title = isGroup
-    ? conversation.title || "Squad em Grupo"
+    ? conversation.title || "Grupo"
     : targetUser?.name || "Conversa";
 
   const userHandle = targetUser?.email
     ? `@${targetUser.email.split("@")[0]}`
     : isGroup
-    ? `${conversation.members.length} participantes`
+    ? `${conversation.members.length} pessoas`
     : "";
 
   const initial = isGroup
-    ? conversation.title ? conversation.title.slice(0, 2).toUpperCase() : "SQ"
+    ? conversation.title ? conversation.title.slice(0, 2).toUpperCase() : "GR"
     : targetUser?.name ? targetUser.name.slice(0, 2).toUpperCase() : "U";
 
   const memberSinceFormatted = targetUser?.createdAt
@@ -208,9 +208,9 @@ export function ChatDetailsSidebar({
       case "pinned":
         return { label: "Fixadas", count: pinnedMessages.length, icon: "push_pin", accent: "amber" };
       case "members":
-        return { label: "Membros do Squad", count: squadMembers.length, icon: "groups", accent: "violet" };
+        return { label: "Pessoas do grupo", count: groupMembers.length, icon: "groups", accent: "violet" };
       default:
-        return { label: isGroup ? "Dados do Squad" : "Dados do Contato", count: 0, icon: isGroup ? "groups" : "account_circle", accent: "violet" };
+        return { label: isGroup ? "Dados do grupo" : "Dados do contato", count: 0, icon: isGroup ? "groups" : "account_circle", accent: "violet" };
     }
   };
 
@@ -245,7 +245,7 @@ export function ChatDetailsSidebar({
             <span className="material-symbols-outlined text-[19px] text-violet-400">
               {isGroup ? "groups" : "account_circle"}
             </span>
-            <h3>{isGroup ? "Dados do Squad" : "Dados do Contato"}</h3>
+            <h3>{isGroup ? "Dados do grupo" : "Dados do contato"}</h3>
           </div>
         )}
 
@@ -268,7 +268,7 @@ export function ChatDetailsSidebar({
       >
         {viewMode === "overview" ? (
           <div className="chat-details-stacked-sections">
-            {/* HERO / PERFIL DO CONTATO OU SQUAD */}
+            {/* HERO / PERFIL DO CONTATO OU GRUPO */}
             <DetailsHero
               isGroup={isGroup}
               title={title}
@@ -281,7 +281,26 @@ export function ChatDetailsSidebar({
               onStartVideoCall={onStartVideoCall}
             />
 
-            {/* SEÇÃO 1: MÍDIAS (EMERALD) */}
+            {/* MEMBROS DO GRUPO (VIOLET) */}
+            {isGroup && (
+              <DetailsSectionCard
+                title="Pessoas do grupo"
+                icon="groups"
+                count={groupMembers.length}
+                accentColor="violet"
+                onViewAll={() => setViewMode("members")}
+                emptyMessage="Nenhum membro cadastrado"
+              >
+                <DetailsMembersList
+                  members={groupMembers.slice(0, 3)}
+                  onlineUserIds={onlineUserIds}
+                  onUserClick={onUserClick}
+                  isCompact={true}
+                />
+              </DetailsSectionCard>
+            )}
+
+            {/* MÍDIAS (EMERALD) */}
             <DetailsSectionCard
               title="Mídias"
               icon="photo_library"
@@ -299,7 +318,7 @@ export function ChatDetailsSidebar({
               />
             </DetailsSectionCard>
 
-            {/* SEÇÃO 2: ARQUIVOS (ROSE / CYAN) */}
+            {/* ARQUIVOS (ROSE / CYAN) */}
             <DetailsSectionCard
               title="Arquivos"
               icon="folder_shared"
@@ -315,7 +334,7 @@ export function ChatDetailsSidebar({
               />
             </DetailsSectionCard>
 
-            {/* SEÇÃO 3: LINKS (INDIGO) */}
+            {/* LINKS (INDIGO) */}
             <DetailsSectionCard
               title="Links"
               icon="link"
@@ -331,7 +350,7 @@ export function ChatDetailsSidebar({
               />
             </DetailsSectionCard>
 
-            {/* SEÇÃO 4: MENSAGENS FIXADAS (AMBER) */}
+            {/* MENSAGENS FIXADAS (AMBER) */}
             <DetailsSectionCard
               title="Fixadas"
               icon="push_pin"
@@ -347,24 +366,6 @@ export function ChatDetailsSidebar({
               />
             </DetailsSectionCard>
 
-            {/* SEÇÃO 5: MEMBROS DO SQUAD (VIOLET) */}
-            {isGroup && (
-              <DetailsSectionCard
-                title="Membros do Squad"
-                icon="groups"
-                count={squadMembers.length}
-                accentColor="violet"
-                onViewAll={() => setViewMode("members")}
-                emptyMessage="Nenhum membro cadastrado"
-              >
-                <DetailsMembersList
-                  members={squadMembers.slice(0, 3)}
-                  onlineUserIds={onlineUserIds}
-                  onUserClick={onUserClick}
-                  isCompact={true}
-                />
-              </DetailsSectionCard>
-            )}
           </div>
         ) : (
           /* SUB-VIEW COMPLETA COM SCROLL DE 20 EM 20 ITENS */
@@ -399,7 +400,7 @@ export function ChatDetailsSidebar({
 
             {viewMode === "members" && (
               <DetailsMembersList
-                members={squadMembers.slice(0, visibleCount)}
+                members={groupMembers.slice(0, visibleCount)}
                 onlineUserIds={onlineUserIds}
                 onUserClick={onUserClick}
               />

@@ -13,7 +13,7 @@ import { emitUserProfileUpdated } from "../realtime/socket.js";
 
 export async function index(request: Request, response: Response) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   const users = await listFriends(request.userId);
@@ -26,7 +26,7 @@ export async function index(request: Request, response: Response) {
 
 export async function search(request: Request, response: Response) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   const query = String(request.query.query ?? "").trim();
@@ -39,7 +39,7 @@ export async function search(request: Request, response: Response) {
 export async function getProfile(request: Request, response: Response) {
   const targetUserId = request.params.id || request.userId;
   if (!targetUserId) {
-    throw new AppError("Usuario nao especificado.", 400);
+    throw new AppError("Usuário não especificado.", 400);
   }
 
   const user = await getUserById(targetUserId);
@@ -51,7 +51,7 @@ export async function getProfile(request: Request, response: Response) {
 
 export async function updateProfile(request: Request, response: Response) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   const { name, bio, bannerColor, customStatus, statusEmoji } = request.body;
@@ -73,7 +73,7 @@ export async function updateProfile(request: Request, response: Response) {
 
 export async function uploadAvatar(request: Request, response: Response) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   const file = request.file;
@@ -102,7 +102,7 @@ export async function uploadAvatar(request: Request, response: Response) {
 
 export async function removeAvatar(request: Request, response: Response) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   const updatedUser = await updateUserAvatar(request.userId, null);
@@ -116,7 +116,7 @@ export async function removeAvatar(request: Request, response: Response) {
 
 export async function uploadBanner(request: Request, response: Response) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   const file = request.file;
@@ -145,7 +145,7 @@ export async function uploadBanner(request: Request, response: Response) {
 
 export async function removeBanner(request: Request, response: Response) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   const updatedUser = await updateUserBanner(request.userId, null);

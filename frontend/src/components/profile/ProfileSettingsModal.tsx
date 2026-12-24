@@ -526,17 +526,6 @@ export function ProfileSettingsModal({
 
               {/* CARD DETAILS */}
               <div className="profile-preview-card-body">
-                {/* BADGES */}
-                <div className="profile-preview-badges">
-                  <span className="profile-preview-badge-item pro">
-                    <span className="material-symbols-outlined text-[12px] text-amber-400">verified</span>
-                    <span>PRO</span>
-                  </span>
-                  <span className="profile-preview-badge-item early">
-                    <span className="material-symbols-outlined text-[12px] text-indigo-400">military_tech</span>
-                    <span>EARLY</span>
-                  </span>
-                </div>
 
                 {/* USER IDENTITY */}
                 <div className="profile-preview-identity">

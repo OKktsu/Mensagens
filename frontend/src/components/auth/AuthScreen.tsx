@@ -1,4 +1,4 @@
-import { useState, FormEvent } from "react";
+import { useEffect, useState, FormEvent } from "react";
 
 type AuthMode = "login" | "register";
 
@@ -22,6 +22,17 @@ export function AuthScreen({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isTakingLong, setIsTakingLong] = useState(false);
+
+  // O servidor gratuito dorme sem uso e leva até um minuto para voltar; melhor avisar do que parecer travado.
+  useEffect(() => {
+    if (!isLoading) {
+      setIsTakingLong(false);
+      return;
+    }
+    const timer = setTimeout(() => setIsTakingLong(true), 4000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,25 +111,25 @@ export function AuthScreen({
             {/* COLUNA ESQUERDA: FORMULÁRIO */}
             <section>
               <h1 className="pulse-auth-title">
-                {authMode === "login" ? "E aí, de volta na área?" : "Crie seu perfil no Pulse"}
+                {authMode === "login" ? "E aí, de volta na área?" : "Crie sua conta"}
               </h1>
               <p className="pulse-auth-desc">
                 {authMode === "login"
-                  ? "Seus squads e conversas estão te esperando."
-                  : "Conecte-se em tempo real aos seus squads e canais de voz."}
+                  ? "Suas conversas estão te esperando."
+                  : "Leva menos de um minuto: nome, e-mail e senha."}
               </p>
 
               <form className="pulse-auth-form" onSubmit={handleSubmit}>
                 {authMode === "register" && (
                   <div className="pulse-auth-field">
                     <label className="pulse-auth-label" htmlFor="name">
-                      <span>Nome Completo</span>
-                      <span className="req">*</span>
+                      <span>Nome</span>
                     </label>
                     <div className="pulse-auth-input-wrap">
                       <input
                         className="pulse-auth-input"
                         id="name"
+                        autoComplete="name"
                         placeholder="Seu nome ou apelido"
                         required
                         type="text"
@@ -132,12 +143,12 @@ export function AuthScreen({
                 <div className="pulse-auth-field">
                   <label className="pulse-auth-label" htmlFor="email">
                     <span>E-mail</span>
-                    <span className="req">*</span>
                   </label>
                   <div className="pulse-auth-input-wrap">
                     <input
                       className="pulse-auth-input"
                       id="email"
+                      autoComplete="email"
                       placeholder="email@exemplo.com"
                       required
                       type="email"
@@ -148,15 +159,14 @@ export function AuthScreen({
                 </div>
 
                 <div className="pulse-auth-field">
-                  <div className="pulse-auth-label">
-                    <span>
-                      Sua Senha <span className="req">*</span>
-                    </span>
-                  </div>
+                  <label className="pulse-auth-label" htmlFor="password">
+                    <span>Senha</span>
+                  </label>
                   <div className="pulse-auth-input-wrap">
                     <input
                       className="pulse-auth-input has-eye"
                       id="password"
+                      autoComplete={authMode === "login" ? "current-password" : "new-password"}
                       placeholder="••••••••••••"
                       required
                       type={showPassword ? "text" : "password"}
@@ -164,7 +174,7 @@ export function AuthScreen({
                       onChange={(e) => setPassword(e.target.value)}
                     />
                     <button
-                      aria-label="Mostrar ou ocultar senha"
+                      aria-label={showPassword ? "Esconder senha" : "Mostrar senha"}
                       className="pulse-auth-eye-btn"
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
@@ -177,7 +187,7 @@ export function AuthScreen({
                 </div>
 
                 {error && (
-                  <div className="pulse-auth-error-banner">
+                  <div className="pulse-auth-error-banner" role="alert">
                     <span className="material-symbols-outlined" style={{ fontSize: "16px", color: "#f87171" }}>
                       error
                     </span>
@@ -187,10 +197,10 @@ export function AuthScreen({
 
                 <button className="pulse-auth-submit-btn" disabled={isLoading} type="submit">
                   {isLoading ? (
-                    <span>Processando...</span>
+                    <span>{authMode === "login" ? "Entrando..." : "Criando conta..."}</span>
                   ) : (
                     <>
-                      <span>{authMode === "login" ? "Entrar no PulseChat" : "Criar Conta no Pulse"}</span>
+                      <span>{authMode === "login" ? "Entrar no PulseChat" : "Criar conta"}</span>
                       <svg
                         width="16"
                         height="16"
@@ -209,6 +219,12 @@ export function AuthScreen({
                     </>
                   )}
                 </button>
+
+                {isTakingLong && (
+                  <p className="pulse-auth-waking" role="status">
+                    O servidor pode estar ligando agora. No primeiro acesso isso leva até um minuto.
+                  </p>
+                )}
               </form>
 
               <div className="pulse-auth-switch-text">

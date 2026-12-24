@@ -140,6 +140,15 @@ export type CallRecord = {
   } | null;
 };
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, options: RequestOptions = {}) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -153,12 +162,14 @@ async function request<T>(path: string, options: RequestOptions = {}) {
     method: options.method ?? "GET",
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
+  }).catch(() => {
+    throw new ApiError("Sem conexão com o servidor. Confira sua internet e tente de novo.");
   });
 
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data?.message ?? "Nao foi possivel completar a acao.");
+    throw new ApiError(data?.message ?? "Não foi possível completar a ação.", response.status);
   }
 
   return data as T;

@@ -14,7 +14,7 @@ import { AppError } from "../utils/app-error.js";
 
 function getAuthenticatedUserId(request: Request) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   return request.userId;
@@ -66,7 +66,7 @@ export async function update(request: Request, response: Response) {
   const { content } = request.body;
 
   if (typeof content !== "string") {
-    throw new AppError("O conteudo deve ser um texto valido.", 400);
+    throw new AppError("O conteúdo deve ser um texto válido.", 400);
   }
 
   const updatedMessage = await updateMessage(conversationId, messageId, userId, content);
@@ -93,7 +93,7 @@ export async function react(request: Request, response: Response) {
   const { emoji } = request.body;
 
   if (!emoji || typeof emoji !== "string") {
-    throw new AppError("Emoji e obrigatorio.", 400);
+    throw new AppError("Emoji é obrigatório.", 400);
   }
 
   const reactions = await toggleReaction(conversationId, messageId, userId, emoji.trim());

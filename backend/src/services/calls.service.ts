@@ -13,7 +13,7 @@ type CreateCallInput = {
 
 export async function createCall(callerId: string, input: CreateCallInput) {
   if (!input.receiverId) {
-    throw new AppError("Destinatario da chamada nao informado.");
+    throw new AppError("Destinatário da chamada não informado.");
   }
 
   const receiver = await prisma.user.findUnique({
@@ -21,7 +21,7 @@ export async function createCall(callerId: string, input: CreateCallInput) {
   });
 
   if (!receiver) {
-    throw new AppError("Destinatario nao encontrado.");
+    throw new AppError("Destinatário não encontrado.");
   }
 
   const call = await prisma.call.create({

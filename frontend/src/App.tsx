@@ -27,13 +27,15 @@ import {
   pinMessage,
   unpinMessage,
   SendMessagePayload,
+  ApiError,
 } from "./services/api";
 import { TypingPayload } from "./services/socket";
 import { useAuth } from "./hooks/useAuth";
 import { useChatSocket } from "./hooks/useChatSocket";
 import { useWebRTCCall } from "./hooks/useWebRTCCall";
 import { useGroupWebRTCCall } from "./hooks/useGroupWebRTCCall";
-import { addMessageIfMissing, reconcileOptimisticMessage } from "./utils/chat-helpers";
+import { addMessageIfMissing, getLastActivity, reconcileOptimisticMessage } from "./utils/chat-helpers";
+import { MOBILE_QUERY, useMediaQuery } from "./hooks/useMediaQuery";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { SidebarTab } from "./components/sidebar/SidebarHeader";
@@ -48,7 +50,7 @@ import { GroupCallModal } from "./components/call/GroupCallModal";
 import { MinimizedCallWidget } from "./components/call/MinimizedCallWidget";
 import { ImageLightbox } from "./components/chat/ImageLightbox";
 import { PdfViewerModal } from "./components/chat/PdfViewerModal";
-import { GlobalSearchModal } from "./components/search/GlobalSearchModal";
+import { GlobalSearchModal, SearchStart } from "./components/search/GlobalSearchModal";
 import { ProfileSettingsModal } from "./components/profile/ProfileSettingsModal";
 import { UserProfilePopover } from "./components/profile/UserProfilePopover";
 
@@ -65,11 +67,18 @@ export function App() {
     clearError: clearAuthError,
   } = useAuth();
 
+  const isMobile = useMediaQuery(MOBILE_QUERY);
   const [activeTab, setActiveTab] = useState<SidebarTab>("chats");
   const [calls, setCalls] = useState<CallRecord[]>([]);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [pdfModalData, setPdfModalData] = useState<{ url: string; fileName?: string } | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchStart, setSearchStart] = useState<SearchStart>("all");
+
+  const openSearch = useCallback((start: SearchStart) => {
+    setSearchStart(start);
+    setIsSearchOpen(true);
+  }, []);
   const [isFriendRequestsOpen, setIsFriendRequestsOpen] = useState(false);
   const [receivedRequests, setReceivedRequests] = useState<ConversationRequest[]>([]);
   const [sentRequests, setSentRequests] = useState<ConversationRequest[]>([]);
@@ -85,6 +94,7 @@ export function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setSearchStart("all");
         setIsSearchOpen((prev) => !prev);
       }
     };
@@ -94,12 +104,16 @@ export function App() {
 
   const [users, setUsers] = useState<User[]>([]);
 
-  const [userSearchText, setUserSearchText] = useState("");
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [messageText, setMessageText] = useState("");
+  // Um rascunho por conversa: trocar de conversa não leva o texto para a pessoa errada.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [editText, setEditText] = useState("");
   const [chatError, setChatError] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
   const [isInitialDataLoading, setIsInitialDataLoading] = useState(false);
   const [isMessagesLoading, setIsMessagesLoading] = useState(false);
@@ -130,6 +144,63 @@ export function App() {
     () => conversations.find((conversation) => conversation.id === selectedConversationId) ?? null,
     [conversations, selectedConversationId],
   );
+
+  const draft = (selectedConversationId && drafts[selectedConversationId]) || "";
+
+  const handleMessageTextChange = useCallback(
+    (text: string) => {
+      if (editingMessage) {
+        setEditText(text);
+      } else if (selectedConversationId) {
+        setDrafts((current) => ({ ...current, [selectedConversationId]: text }));
+      }
+    },
+    [editingMessage, selectedConversationId],
+  );
+
+  // No celular, o botão "voltar" do aparelho fecha a conversa em vez de sair do site.
+  const isConversationOpen = Boolean(selectedConversationId);
+  useEffect(() => {
+    if (!isMobile || !isConversationOpen) return;
+    if (!window.history.state?.conversationOpen) {
+      window.history.pushState({ conversationOpen: true }, "");
+    }
+    const handlePopState = () => setSelectedConversationId(null);
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [isMobile, isConversationOpen]);
+
+  const handleBackToList = useCallback(() => {
+    if (window.history.state?.conversationOpen) {
+      window.history.back();
+    } else {
+      setSelectedConversationId(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // Vai até uma mensagem achada na busca, esperando a conversa carregar.
+  const jumpToMessage = useCallback((messageId: string) => {
+    const startedAt = Date.now();
+    const tryJump = () => {
+      const element = document.getElementById(`message-${messageId}`);
+      if (element) {
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        element.classList.add("highlight-pulse");
+        setTimeout(() => element.classList.remove("highlight-pulse"), 1500);
+      } else if (Date.now() - startedAt < 6000) {
+        setTimeout(tryJump, 150);
+      } else {
+        setNotice("Essa mensagem é antiga. Role a conversa para cima para encontrá-la.");
+      }
+    };
+    setTimeout(tryJump, 150);
+  }, []);
 
   // Manipulador de novas mensagens recebidas em tempo real
   const handleNewMessage = useCallback(
@@ -396,7 +467,7 @@ export function App() {
       refreshFriendData(authToken),
       getConversations(authToken).then((response) => setConversations(response.conversations)),
     ]).catch(() => {
-      setChatError("Nao foi possivel atualizar seus amigos e pedidos.");
+      setChatError("Não foi possível atualizar seus amigos e pedidos.");
     });
   }, [refreshFriendData, token]);
   const { socket, socketError, sendTypingStart, sendTypingStop } = useChatSocket({
@@ -569,6 +640,9 @@ export function App() {
       setOnlineUserIds(new Set());
       setConversationReads({});
       setCalls([]);
+      setDrafts({});
+      setNotice(null);
+      setLoadError("");
       return;
     }
 
@@ -577,6 +651,7 @@ export function App() {
     async function loadInitialData() {
       try {
         setIsInitialDataLoading(true);
+        setLoadError("");
         setChatError("");
         const [usersResponse, conversationsResponse, callsResponse, receivedRequestsResponse, sentRequestsResponse] = await Promise.all([
           getUsers(authToken),
@@ -606,26 +681,36 @@ export function App() {
         }
         setConversationReads(initialReads);
 
-        const isMobileViewport = typeof window !== "undefined" && window.innerWidth < 768;
-        const firstConvId = conversationsResponse.conversations[0]?.id ?? null;
+        const isMobileViewport = window.matchMedia(MOBILE_QUERY).matches;
+        const firstConvId =
+          [...conversationsResponse.conversations].sort((a, b) =>
+            getLastActivity(b).localeCompare(getLastActivity(a)),
+          )[0]?.id ?? null;
         setSelectedConversationId((currentId) => {
           if (currentId) return currentId;
           return isMobileViewport ? null : firstConvId;
         });
 
         if (!isMobileViewport && firstConvId) {
+          setConversations((current) =>
+            current.map((c) => (c.id === firstConvId ? { ...c, unreadCount: 0 } : c)),
+          );
           markConversationAsRead(authToken, firstConvId).catch(() => {});
         }
       } catch (caughtError) {
-        setChatError(caughtError instanceof Error ? caughtError.message : "Sessão inválida.");
-        logout();
+        // Só encerra a sessão quando ela venceu; uma queda de conexão permite tentar de novo.
+        if (caughtError instanceof ApiError && caughtError.status === 401) {
+          logout();
+          return;
+        }
+        setLoadError(caughtError instanceof Error ? caughtError.message : "Tente de novo em instantes.");
       } finally {
         setIsInitialDataLoading(false);
       }
     }
 
     loadInitialData();
-  }, [token, logout]);
+  }, [token, logout, loadAttempt]);
 
 
   // Carrega histórico de mensagens com SWR (0ms quando em cache, revalidação em background)
@@ -762,8 +847,6 @@ export function App() {
     [token, callState, isInGroupCall],
   );
 
-
-
   // Dispara início/fim de digitação para a conversa ativa
   const handleTypingStart = useCallback(() => {
     if (selectedConversationId) {
@@ -782,19 +865,10 @@ export function App() {
 
     try {
       setChatError("");
-      setPdfModalData(null);
       const response = await createConversation(token, participantId);
       const conversationsResponse = await getConversations(token);
       setConversations(conversationsResponse.conversations);
-      setSelectedConversationId(response.conversation.id);
-
-      // Minimiza chamada ativa se o usuário selecionar outro contato
-      if (callState === "calling" || callState === "connected") {
-        setIsCallMinimized(true);
-      }
-      if (isInGroupCall) {
-        setIsGroupCallMinimized(true);
-      }
+      handleSelectConversation(response.conversation.id);
     } catch (caughtError) {
       setChatError(caughtError instanceof Error ? caughtError.message : "Não foi possível criar a conversa.");
     }
@@ -819,27 +893,27 @@ export function App() {
 
       if (user.relationship === "INCOMING_REQUEST") {
         if (!user.requestId) {
-          throw new Error("Pedido de amizade nao encontrado.");
+          throw new Error("Pedido de amizade não encontrado.");
         }
 
         const response = await acceptConversationRequest(token, user.requestId);
         await refreshFriendData(token);
         const conversationsResponse = await getConversations(token);
         setConversations(conversationsResponse.conversations);
-        setSelectedConversationId(response.conversation.id);
+        handleSelectConversation(response.conversation.id);
         return;
       }
 
       if (user.relationship === "OUTGOING_REQUEST") {
-        setChatError("Voce ja enviou um pedido para essa pessoa.");
+        setNotice("Você já enviou um pedido para essa pessoa.");
         return;
       }
 
       await sendConversationRequest(token, user.id);
       await refreshFriendData(token);
-      setChatError("Pedido de amizade enviado.");
+      setNotice("Pedido de amizade enviado.");
     } catch (caughtError) {
-      setChatError(caughtError instanceof Error ? caughtError.message : "Nao foi possivel atualizar o pedido.");
+      setChatError(caughtError instanceof Error ? caughtError.message : "Não foi possível atualizar o pedido.");
     }
   }
 
@@ -852,7 +926,7 @@ export function App() {
     await refreshFriendData(token);
     const conversationsResponse = await getConversations(token);
     setConversations(conversationsResponse.conversations);
-    setSelectedConversationId(response.conversation.id);
+    handleSelectConversation(response.conversation.id);
   }
 
   async function handleRejectFriendRequest(requestId: string) {
@@ -880,7 +954,7 @@ export function App() {
       const response = await createGroup(token, participantIds, title);
       const conversationsResponse = await getConversations(token);
       setConversations(conversationsResponse.conversations);
-      setSelectedConversationId(response.conversation.id);
+      handleSelectConversation(response.conversation.id);
     } catch (caughtError) {
       const message =
         caughtError instanceof Error
@@ -893,9 +967,9 @@ export function App() {
 
   async function handleSendMessage(event: FormEvent<HTMLFormElement>, ttl?: number) {
     event.preventDefault();
-    if (!token || !selectedConversationId || !messageText.trim() || !currentUser) return;
+    if (!token || !selectedConversationId || !draft.trim() || !currentUser) return;
 
-    const content = messageText.trim();
+    const content = draft.trim();
     const replyTo = replyingToMessage;
     const targetConversationId = selectedConversationId;
     const tempId = `optimistic-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
@@ -917,7 +991,7 @@ export function App() {
     };
 
     // ⚡ 0ms: Limpa o campo de texto e citação imediatamente
-    setMessageText("");
+    setDrafts((current) => ({ ...current, [targetConversationId]: "" }));
     setReplyingToMessage(null);
     setChatError("");
 
@@ -1178,6 +1252,7 @@ export function App() {
 
   const handleStartEdit = useCallback((msg: Message) => {
     setReplyingToMessage(null);
+    setEditText(msg.content);
     setEditingMessage(msg);
   }, []);
 
@@ -1389,13 +1464,12 @@ export function App() {
   const activeRecipientLastReadAt = useMemo(() => {
     if (!selectedConversation || !currentUser) return null;
 
-    const otherMember = selectedConversation.members.find(
-      (m) => (m.userId || m.user?.id) !== currentUser.id,
-    );
-    if (!otherMember) return null;
-
-    const otherId = otherMember.userId || otherMember.user.id;
-    return conversationReads[selectedConversation.id]?.[otherId] || otherMember.lastReadAt || null;
+    // Em grupo, só conta como lida quando todos leram.
+    const reads = selectedConversation.members
+      .filter((m) => (m.userId || m.user.id) !== currentUser.id)
+      .map((m) => conversationReads[selectedConversation.id]?.[m.userId || m.user.id] || m.lastReadAt || "");
+    if (reads.length === 0 || reads.some((readAt) => !readAt)) return null;
+    return reads.reduce((oldest, readAt) => (new Date(readAt) < new Date(oldest) ? readAt : oldest));
   }, [selectedConversation, currentUser, conversationReads]);
 
   // Status online do contato da conversa ativa (em 1-para-1)
@@ -1432,13 +1506,16 @@ export function App() {
     pdfModalData
   );
 
+  // No celular, sem conversa aberta, o erro do painel ficaria escondido; mostra como aviso.
+  const visibleNotice = notice || (isMobile && !selectedConversationId ? chatError : "");
+  const dismissNotice = () => {
+    setNotice(null);
+    if (isMobile && !selectedConversationId) setChatError("");
+  };
+
   return (
     <main className={`app-shell ${isMobileChatActive ? "has-active-conversation" : "no-active-conversation"}`}>
       <Sidebar
-        users={users}
-        userSearchText={userSearchText}
-        onSearchChange={setUserSearchText}
-        onSelectUser={handleSelectUser}
         conversations={conversations}
         selectedConversationId={selectedConversationId}
         currentUserId={currentUser.id}
@@ -1449,16 +1526,18 @@ export function App() {
         onTabChange={setActiveTab}
         calls={calls}
         isLoading={isInitialDataLoading}
+        loadError={loadError}
+        onRetryLoad={() => setLoadAttempt((attempt) => attempt + 1)}
         onStartVoiceCall={handleStartVoiceCallDirect}
         onStartVideoCall={handleStartVideoCallDirect}
         onSelectConversation={handleSelectConversation}
         onLogout={logout}
         onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
-        onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenSearch={() => openSearch("all")}
+        onOpenNewChat={() => openSearch("users")}
         pendingRequestCount={receivedRequests.length}
         onOpenFriendRequests={() => setIsFriendRequestsOpen(true)}
         onOpenProfile={() => setIsProfileModalOpen(true)}
-        onOpenSettings={() => setIsProfileModalOpen(true)}
         isMicMuted={currentMicMuted}
         isAudioMuted={currentAudioMuted}
         isVideoOff={currentVideoOff}
@@ -1531,12 +1610,12 @@ export function App() {
         <ChatPanel
           selectedConversation={selectedConversation}
           currentUserId={currentUser.id}
-          currentUserName={currentUser.name}
           error={callError || chatError || socketError}
           messages={messages}
-          messageText={messageText}
+          messageText={editingMessage ? editText : draft}
           typingText={activeTypingText}
           isOnline={isRecipientOnline}
+          onlineUserIds={onlineUserIds}
           recipientLastReadAt={activeRecipientLastReadAt}
           isLoadingMessages={isMessagesLoading}
           isUploading={isUploadingAttachment}
@@ -1570,12 +1649,15 @@ export function App() {
           onImageClick={setLightboxImage}
           onPdfClick={(url, fileName) => setPdfModalData({ url, fileName })}
           onUserClick={(user) => setActiveUserProfilePopover(user)}
-          onMessageChange={setMessageText}
+          onMessageChange={handleMessageTextChange}
           onSendMessage={handleSendMessage}
           onTypingStart={handleTypingStart}
           onTypingStop={handleTypingStop}
           onRetryMessage={handleRetryMessage}
-          onBack={() => setSelectedConversationId(null)}
+          onBack={handleBackToList}
+          onSearchInConversation={() => openSearch("conversation")}
+          onDismissError={chatError ? () => setChatError("") : undefined}
+          onInputError={setNotice}
         />
       )}
 
@@ -1667,9 +1749,8 @@ export function App() {
           token={token}
           activeConversationId={selectedConversationId}
           onlineUserIds={onlineUserIds}
-          onSelectConversation={(conversationId) => {
-            setSelectedConversationId(conversationId);
-          }}
+          startWith={searchStart}
+          onSelectConversation={handleSelectConversation}
           onSelectUser={handleGlobalUserAction}
           onOpenCreateGroup={() => {
             setIsCreateGroupOpen(true);
@@ -1679,19 +1760,18 @@ export function App() {
           }}
           onOpenFriendRequests={() => setIsFriendRequestsOpen(true)}
           onSelectMessage={(conversationId, messageId) => {
-            setSelectedConversationId(conversationId);
-            setTimeout(() => {
-              const el = document.getElementById(`message-${messageId}`);
-              if (el) {
-                el.scrollIntoView({ behavior: "smooth", block: "center" });
-                el.classList.add("highlight-pulse");
-                setTimeout(() => {
-                  el.classList.remove("highlight-pulse");
-                }, 1500);
-              }
-            }, 350);
+            handleSelectConversation(conversationId);
+            jumpToMessage(messageId);
           }}
         />
+      )}
+      {visibleNotice && (
+        <div className="app-notice" role="status">
+          <span>{visibleNotice}</span>
+          <button type="button" onClick={dismissNotice} aria-label="Fechar aviso">
+            <span className="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
       )}
       {/* WIDGET FLUTUANTE DE CHAMADA MINIMIZADA (PIP) */}
       {isCallMinimized && (callState === "calling" || callState === "connected") && (
@@ -1743,9 +1823,4 @@ export function App() {
     </main>
   );
 }
-
-
-
-
-
 

@@ -1,3 +1,4 @@
+import { Avatar } from "../common/Avatar";
 import { useState, useMemo } from "react";
 import type { Conversation, Message, User } from "../../services/api";
 
@@ -128,7 +129,7 @@ export function ForwardMessageModal({
               <span className="material-symbols-outlined text-[18px] text-violet-400">reply</span>
             </div>
             <div>
-              <h2 className="forward-modal-title">Encaminhar Mensagem</h2>
+              <h2 className="forward-modal-title">Encaminhar mensagem</h2>
               <p className="forward-modal-subtitle">Selecione uma ou mais conversas para enviar</p>
             </div>
           </div>
@@ -206,18 +207,12 @@ export function ForwardMessageModal({
                       )}
                     </div>
 
-                    <div className={`forward-target-avatar ${isGroup ? "group" : ""}`}>
-                      {isGroup ? (
-                        <span className="material-symbols-outlined text-[16px]">groups</span>
-                      ) : (
-                        <span>{initial}</span>
-                      )}
-                    </div>
+                    <Avatar name={title} src={isGroup ? undefined : conv.members.find((m) => m.user.id !== currentUserId)?.user.avatarUrl} isGroup={isGroup} size="normal" />
 
                     <div className="forward-target-info">
                       <strong className="forward-target-name">{title}</strong>
                       <span className="forward-target-sub">
-                        {isGroup ? `${conv.members.length} participantes` : "Conversa direta"}
+                        {isGroup ? `${conv.members.length} pessoas` : "Conversa direta"}
                       </span>
                     </div>
                   </div>
@@ -247,17 +242,7 @@ export function ForwardMessageModal({
                       )}
                     </div>
 
-                    <div className="forward-target-avatar">
-                      {user.avatarUrl ? (
-                        <img
-                          src={user.avatarUrl}
-                          alt={user.name}
-                          className="w-full h-full object-cover rounded-full"
-                        />
-                      ) : (
-                        <span>{initial}</span>
-                      )}
-                    </div>
+                    <Avatar name={user.name} src={user.avatarUrl} size="normal" />
 
                     <div className="forward-target-info">
                       <strong className="forward-target-name">{user.name}</strong>

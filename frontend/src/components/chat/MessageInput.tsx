@@ -1,6 +1,8 @@
-import { FormEvent, useRef, useEffect, useState, useMemo } from "react";
+import { FormEvent, useRef, useEffect, useLayoutEffect, useState } from "react";
 import type { Message } from "../../services/api";
-import { extractFirstUrl } from "../../utils/link-extractor";
+import { getMessagePreview } from "../../utils/chat-helpers";
+import { TOUCH_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
+import { ActionMenu } from "../common/ActionMenu";
 import { EmojiPicker } from "./EmojiPicker";
 import { VoiceRecorder } from "./VoiceRecorder";
 
@@ -19,23 +21,22 @@ type MessageInputProps = {
   onSaveEdit?: (newContent: string) => void;
   disabled: boolean;
   isUploading?: boolean;
+  onError?: (message: string) => void;
 };
 
-const TTL_PRESETS = [
-  { label: "Desativado", seconds: null, icon: "timer_off" },
-  { label: "5 segundos", seconds: 5, icon: "local_fire_department" },
-  { label: "10 segundos", seconds: 10, icon: "local_fire_department" },
-  { label: "30 segundos", seconds: 30, icon: "local_fire_department" },
-  { label: "1 minuto", seconds: 60, icon: "timer" },
-  { label: "5 minutos", seconds: 300, icon: "timer" },
-  { label: "1 hora", seconds: 3600, icon: "timer" },
-  { label: "24 horas", seconds: 86400, icon: "timer" },
+const MAX_FIELD_HEIGHT = 140;
+
+const TTL_PRESETS: Array<{ label: string; seconds: number | null }> = [
+  { label: "Não apagar", seconds: null },
+  { label: "10 segundos", seconds: 10 },
+  { label: "1 minuto", seconds: 60 },
+  { label: "5 minutos", seconds: 300 },
+  { label: "1 hora", seconds: 3600 },
+  { label: "24 horas", seconds: 86400 },
 ];
 
-function formatTtlBadge(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  return `${Math.floor(seconds / 3600)}h`;
+function getTtlLabel(seconds: number): string {
+  return TTL_PRESETS.find((preset) => preset.seconds === seconds)?.label ?? `${seconds} segundos`;
 }
 
 export function MessageInput({
@@ -53,39 +54,29 @@ export function MessageInput({
   onSaveEdit,
   disabled,
   isUploading = false,
+  onError,
 }: MessageInputProps) {
   const [isEmojiOpen, setIsEmojiOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [selectedTtl, setSelectedTtl] = useState<number | null>(null);
-  const [isTtlMenuOpen, setIsTtlMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"attach" | "ttl" | null>(null);
+  const isTouch = useMediaQuery(TOUCH_QUERY);
 
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const ttlMenuRef = useRef<HTMLDivElement | null>(null);
-  const ttlBtnRef = useRef<HTMLButtonElement | null>(null);
+  const attachButtonRef = useRef<HTMLButtonElement | null>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTypingRef = useRef(false);
+  const onTypingStopRef = useRef(onTypingStop);
+  onTypingStopRef.current = onTypingStop;
 
-  // Fecha menu de TTL ao clicar fora
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as Node;
-      if (
-        ttlMenuRef.current &&
-        !ttlMenuRef.current.contains(target) &&
-        ttlBtnRef.current &&
-        !ttlBtnRef.current.contains(target)
-      ) {
-        setIsTtlMenuOpen(false);
-      }
-    }
-    if (isTtlMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [isTtlMenuOpen]);
-
-  const detectedUrl = useMemo(() => extractFirstUrl(messageText), [messageText]);
+  // O campo cresce com o texto até um limite; depois disso, rola.
+  useLayoutEffect(() => {
+    const field = inputRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${Math.min(field.scrollHeight, MAX_FIELD_HEIGHT)}px`;
+  }, [messageText, isRecording]);
 
   // Foca no input quando entrar em modo resposta ou edição
   useEffect(() => {
@@ -99,6 +90,9 @@ export function MessageInput({
     return () => {
       if (typingTimerRef.current) {
         clearTimeout(typingTimerRef.current);
+      }
+      if (isTypingRef.current) {
+        onTypingStopRef.current?.();
       }
     };
   }, []);
@@ -154,7 +148,7 @@ export function MessageInput({
     if (file) {
       const maxSizeBytes = 25 * 1024 * 1024; // 25 MB
       if (file.size > maxSizeBytes) {
-        alert("O arquivo selecionado é muito grande. O tamanho máximo permitido é de 25 MB.");
+        onError?.("Esse arquivo passa de 25 MB. Escolha um menor.");
         event.target.value = "";
         return;
       }
@@ -169,12 +163,12 @@ export function MessageInput({
     event.preventDefault();
     if (disabled) return;
 
-    if (editingMessage && onSaveEdit) {
-      onSaveEdit(messageText);
+    if (!messageText.trim()) return;
+
+    if (editingMessage) {
+      onSaveEdit?.(messageText.trim());
       return;
     }
-
-    if (!messageText.trim()) return;
 
     if (typingTimerRef.current) {
       clearTimeout(typingTimerRef.current);
@@ -185,18 +179,24 @@ export function MessageInput({
     }
 
     setIsEmojiOpen(false);
-    setIsTtlMenuOpen(false);
     onSendMessage(event, selectedTtl || undefined);
   }
 
   const hasText = Boolean(messageText.trim());
 
-  const getReplySnippet = (msg: Message) => {
-    if (msg.type === "image") return "Foto anexada";
-    if (msg.type === "audio") return "Mensagem de voz";
-    if (msg.type === "file") return msg.fileName || "Documento anexado";
-    return msg.content || "";
-  };
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Escape" && (editingMessage || replyingToMessage)) {
+      event.preventDefault();
+      if (editingMessage) onCancelEdit?.();
+      else onCancelReply?.();
+      return;
+    }
+    // Com teclado, Enter envia e Shift+Enter quebra a linha. No celular, Enter quebra a linha.
+    if (event.key === "Enter" && !event.shiftKey && !isTouch && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
 
   return (
     <div className="message-input-wrapper">
@@ -207,73 +207,65 @@ export function MessageInput({
         onSelectEmoji={handleSelectEmoji}
       />
 
-      {/* MENU POPOVER DE SELEÇÃO DE TTL (AUTODESTRUIÇÃO) */}
-      {isTtlMenuOpen && (
-        <div ref={ttlMenuRef} className="stitch-ttl-popover-menu" role="dialog" aria-label="Seletor de Autodestruição">
-          <div className="stitch-ttl-menu-header">
-            <span className="material-symbols-outlined text-[16px] text-amber-500">local_fire_department</span>
-            <span>Mensagens Autodestrutivas</span>
-          </div>
-          <div className="stitch-ttl-menu-list">
-            {TTL_PRESETS.map((preset) => {
-              const isSelected = selectedTtl === preset.seconds;
-              return (
-                <button
-                  key={preset.label}
-                  type="button"
-                  className={`stitch-ttl-option-btn ${isSelected ? "selected" : ""}`}
-                  onClick={() => {
-                    setSelectedTtl(preset.seconds);
-                    setIsTtlMenuOpen(false);
-                  }}
-                >
-                  <span className="material-symbols-outlined text-[18px]">
-                    {preset.icon}
-                  </span>
-                  <span className="stitch-ttl-option-label">{preset.label}</span>
-                  {isSelected && (
-                    <span className="material-symbols-outlined text-[16px] stitch-ttl-check">
-                      check
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      {openMenu === "attach" && (
+        <ActionMenu
+          key="attach"
+          label="Adicionar à mensagem"
+          anchor={attachButtonRef.current}
+          onClose={() => setOpenMenu(null)}
+          items={[
+            {
+              id: "file",
+              icon: "attach_file",
+              label: "Foto ou arquivo",
+              hint: "Até 25 MB",
+              onSelect: () => fileInputRef.current?.click(),
+            },
+            {
+              id: "ttl",
+              icon: "timer",
+              label: "Mensagem temporária",
+              hint: "Some sozinha depois de um tempo",
+              onSelect: () => setOpenMenu("ttl"),
+            },
+          ]}
+        />
       )}
 
-      <div className={`stitch-dock-container ${replyingToMessage || editingMessage || detectedUrl || selectedTtl ? "has-banner" : ""}`}>
-        {/* BANNER DE AUTODESTRUIÇÃO ATIVA */}
-        {selectedTtl && !replyingToMessage && !editingMessage && (
+      {openMenu === "ttl" && (
+        <ActionMenu
+          key="ttl"
+          label="Mensagem temporária"
+          title="Apagar a mensagem depois de"
+          anchor={attachButtonRef.current}
+          onClose={() => setOpenMenu(null)}
+          items={TTL_PRESETS.map((preset) => ({
+            id: preset.label,
+            icon: preset.seconds ? "timer" : "timer_off",
+            label: preset.label,
+            selected: selectedTtl === preset.seconds,
+            onSelect: () => setSelectedTtl(preset.seconds),
+          }))}
+        />
+      )}
+
+      <div className="stitch-dock-container">
+        {selectedTtl && !editingMessage && (
           <div className="input-ttl-active-banner">
             <div className="ttl-banner-info">
-              <span className="material-symbols-outlined ttl-banner-icon">local_fire_department</span>
+              <span className="material-symbols-outlined ttl-banner-icon" aria-hidden="true">timer</span>
               <span className="ttl-banner-text">
-                Autodestruição armada: a mensagem desaparecerá <strong>{formatTtlBadge(selectedTtl)}</strong> após o envio.
+                As próximas mensagens somem depois de <strong>{getTtlLabel(selectedTtl)}</strong>
               </span>
             </div>
             <button
               type="button"
-              className="ttl-banner-clear"
+              className="reply-banner-close"
               onClick={() => setSelectedTtl(null)}
-              title="Desativar autodestruição"
-              aria-label="Desativar"
+              aria-label="Desligar mensagem temporária"
             >
-              <span className="material-symbols-outlined">close</span>
+              <span className="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
-          </div>
-        )}
-
-        {/* BANNER DE LINK DETECTADO DURANTE A DIGITAÇÃO */}
-        {detectedUrl && !replyingToMessage && !editingMessage && !selectedTtl && (
-          <div className="input-link-detect-banner">
-            <div className="link-detect-info">
-              <span className="material-symbols-outlined link-banner-icon">link</span>
-              <span className="link-detect-text">
-                Link detectado: <strong>{(() => { try { return new URL(detectedUrl).hostname; } catch { return detectedUrl; } })()}</strong> — card de pré-visualização será anexado
-              </span>
-            </div>
           </div>
         )}
 
@@ -284,7 +276,7 @@ export function MessageInput({
               <span className="material-symbols-outlined reply-banner-icon">reply</span>
               <span className="reply-banner-sender">Respondendo a <strong className="reply-banner-name">{replyingToMessage.sender.name}</strong></span>
               <span className="reply-banner-divider">•</span>
-              <span className="reply-banner-snippet">{getReplySnippet(replyingToMessage)}</span>
+              <span className="reply-banner-snippet">{getMessagePreview(replyingToMessage)}</span>
             </div>
             <button
               type="button"
@@ -324,7 +316,7 @@ export function MessageInput({
           <div className="input-reply-banner" style={{ borderLeftColor: "#a855f7", background: "rgba(168, 85, 247, 0.08)" }}>
             <div className="upload-progress-chip">
               <div className="upload-spinner-ring" />
-              <span>Enviando anexo para a nuvem...</span>
+              <span>Enviando arquivo...</span>
             </div>
           </div>
         )}
@@ -334,6 +326,7 @@ export function MessageInput({
           <VoiceRecorder
             isRecording={isRecording}
             onCancel={() => setIsRecording(false)}
+            onError={onError}
             onSendVoiceNote={(blob, duration) => {
               setIsRecording(false);
               onSendVoiceNote?.(blob, duration, selectedTtl || undefined);
@@ -353,116 +346,60 @@ export function MessageInput({
             />
           )}
 
-          {/* BOTÃO DE ANEXO (desabilitado em edição) */}
           {!editingMessage && (
             <button
+              ref={attachButtonRef}
               type="button"
               className="stitch-input-attach-btn"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => setOpenMenu("attach")}
               disabled={disabled}
-              title="Anexar foto ou arquivo"
-              aria-label="Anexar arquivo"
+              title="Anexar ou enviar mensagem temporária"
+              aria-label="Anexar ou enviar mensagem temporária"
+              aria-haspopup="dialog"
             >
-              <span className="material-symbols-outlined text-[20px]">add</span>
+              <span className="material-symbols-outlined" aria-hidden="true">add</span>
             </button>
           )}
 
-          {/* CAMPO DE TEXTO */}
-          <input
+          <textarea
             ref={inputRef}
-            type="text"
+            rows={1}
             className="stitch-input-field"
-            placeholder={
-              editingMessage
-                ? "Edite sua mensagem..."
-                : selectedTtl
-                ? `Mensagem autodestrutiva (${formatTtlBadge(selectedTtl)})...`
-                : "Escreva uma mensagem ou envie anexos..."
-            }
-            aria-label="Mensagem"
+            placeholder={editingMessage ? "Edite sua mensagem" : "Escreva uma mensagem"}
+            aria-label={editingMessage ? "Editar mensagem" : "Mensagem"}
             value={messageText}
             disabled={disabled}
+            enterKeyHint={isTouch ? "enter" : "send"}
+            onKeyDown={handleKeyDown}
             onChange={(event) => handleInputChange(event.target.value)}
           />
 
-          {/* DECK DE AÇÕES À DIREITA */}
           <div className="stitch-input-deck">
-            {/* BOTÃO DE AUTODESTRUIÇÃO (TTL) */}
-            {!editingMessage && (
-              <button
-                ref={ttlBtnRef}
-                type="button"
-                className={`stitch-deck-btn ${selectedTtl ? "active-ttl" : ""} ${isTtlMenuOpen ? "open" : ""}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsEmojiOpen(false);
-                  setIsTtlMenuOpen((prev) => !prev);
-                }}
-                disabled={disabled}
-                title={
-                  selectedTtl
-                    ? `Autodestruição ativa (${formatTtlBadge(selectedTtl)}) - clique para alterar`
-                    : "Definir tempo de autodestruição (TTL)"
-                }
-                aria-label="Autodestruição"
-              >
-                <span className="material-symbols-outlined text-[20px]">
-                  {selectedTtl ? "local_fire_department" : "timer"}
-                </span>
-                {selectedTtl && (
-                  <span className="stitch-deck-ttl-pill">{formatTtlBadge(selectedTtl)}</span>
-                )}
-              </button>
-            )}
-
-            {/* BOTÃO DE EMOJIS */}
+            {/* No celular o teclado já tem emojis; o botão sai para o texto ter espaço. */}
             <button
               type="button"
-              className={`stitch-deck-btn ${isEmojiOpen ? "active" : ""}`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsTtlMenuOpen(false);
-                setIsEmojiOpen((prev) => !prev);
-              }}
+              className={`stitch-deck-btn emoji-btn ${isEmojiOpen ? "active" : ""}`}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={() => setIsEmojiOpen((prev) => !prev)}
               disabled={disabled}
-              title="Inserir emoji"
+              title="Emojis"
               aria-label="Emojis"
+              aria-expanded={isEmojiOpen}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                sentiment_satisfied
-              </span>
+              <span className="material-symbols-outlined" aria-hidden="true">sentiment_satisfied</span>
             </button>
 
-            {/* BOTÕES DE ENVIO OU GRAVAÇÃO OU SALVAMENTO */}
-            {editingMessage ? (
-              <div className="stitch-edit-actions">
-                <button
-                  type="button"
-                  className="stitch-edit-btn cancel"
-                  onClick={onCancelEdit}
-                  title="Cancelar edição"
-                >
-                  <span className="material-symbols-outlined text-[17px]">close</span>
-                </button>
-                <button
-                  type="submit"
-                  className="stitch-edit-btn save"
-                  disabled={disabled || !hasText}
-                  title="Salvar alteração"
-                >
-                  <span className="material-symbols-outlined text-[17px]">check</span>
-                </button>
-              </div>
-            ) : hasText ? (
+            {editingMessage || hasText ? (
               <button
                 type="submit"
-                className={`stitch-send-btn ${selectedTtl ? "ttl-armed" : ""}`}
-                disabled={disabled}
-                title={selectedTtl ? `Enviar com autodestruição (${formatTtlBadge(selectedTtl)})` : "Enviar mensagem"}
+                className="stitch-send-btn"
+                disabled={disabled || !hasText}
+                title={editingMessage ? "Salvar edição" : "Enviar"}
+                aria-label={editingMessage ? "Salvar edição" : "Enviar mensagem"}
               >
-                <span className="material-symbols-outlined text-[19px]">send</span>
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  {editingMessage ? "check" : "send"}
+                </span>
               </button>
             ) : (
               <button
@@ -470,10 +407,10 @@ export function MessageInput({
                 className="stitch-mic-btn"
                 disabled={disabled}
                 onClick={() => setIsRecording(true)}
-                title="Gravar áudio de voz"
+                title="Gravar áudio"
                 aria-label="Gravar áudio"
               >
-                <span className="material-symbols-outlined text-[20px]">mic</span>
+                <span className="material-symbols-outlined" aria-hidden="true">mic</span>
               </button>
             )}
           </div>

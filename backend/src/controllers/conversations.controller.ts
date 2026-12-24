@@ -11,7 +11,7 @@ import { AppError } from "../utils/app-error.js";
 
 function getAuthenticatedUserId(request: Request) {
   if (!request.userId) {
-    throw new AppError("Usuario nao autenticado.", 401);
+    throw new AppError("Usuário não autenticado.", 401);
   }
 
   return request.userId;
@@ -31,7 +31,7 @@ export async function markAsRead(request: Request, response: Response) {
   const { conversationId } = request.params;
 
   if (!conversationId) {
-    throw new AppError("conversationId e obrigatorio.");
+    throw new AppError("conversationId é obrigatório.");
   }
 
   await markConversationAsRead(userId, String(conversationId));
@@ -70,6 +70,6 @@ export async function create(request: Request, response: Response) {
     });
   }
 
-  throw new AppError("participantId ou participantIds e obrigatorio.");
+  throw new AppError("participantId ou participantIds é obrigatório.");
 }
 

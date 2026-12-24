@@ -67,7 +67,7 @@ export function FriendRequestsModal({
             </div>
             <div className="friend-requests-title-group">
               <h2 id="friend-requests-title" className="friend-requests-title">
-                Pedidos de Amizade
+                Pedidos de amizade
               </h2>
             </div>
           </div>

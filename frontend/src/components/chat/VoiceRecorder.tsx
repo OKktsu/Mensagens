@@ -4,6 +4,7 @@ type VoiceRecorderProps = {
   isRecording: boolean;
   onCancel: () => void;
   onSendVoiceNote: (audioBlob: Blob, duration: number) => void;
+  onError?: (message: string) => void;
 };
 
 function formatTimer(seconds: number): string {
@@ -12,13 +13,18 @@ function formatTimer(seconds: number): string {
   return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function VoiceRecorder({ isRecording, onCancel, onSendVoiceNote }: VoiceRecorderProps) {
+export function VoiceRecorder({ isRecording, onCancel, onSendVoiceNote, onError }: VoiceRecorderProps) {
   const [duration, setDuration] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const durationRef = useRef(0);
+  // Em refs para a gravação não recomeçar quando a tela atualiza (uma mensagem chegando, por exemplo).
+  const onCancelRef = useRef(onCancel);
+  const onErrorRef = useRef(onError);
+  onCancelRef.current = onCancel;
+  onErrorRef.current = onError;
 
   useEffect(() => {
     let isCancelled = false;
@@ -70,7 +76,9 @@ export function VoiceRecorder({ isRecording, onCancel, onSendVoiceNote }: VoiceR
         }, 1000);
       } catch (err) {
         console.error("Erro ao acessar microfone para gravação:", err);
-        onCancel();
+        if (isCancelled) return;
+        onErrorRef.current?.("Não consegui usar o microfone. Libere o acesso nas permissões do navegador e tente de novo.");
+        onCancelRef.current();
       }
     }
 
@@ -92,7 +100,7 @@ export function VoiceRecorder({ isRecording, onCancel, onSendVoiceNote }: VoiceR
         mediaRecorderRef.current.stop();
       }
     };
-  }, [isRecording, onCancel]);
+  }, [isRecording]);
 
   const handleStopAndSend = () => {
     const recorder = mediaRecorderRef.current;
