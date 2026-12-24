@@ -6,11 +6,11 @@ import type {
   SearchUserResult,
 } from "../../services/api";
 import { searchGlobal } from "../../services/api";
-import { formatListTime } from "../../utils/chat-helpers";
+import { formatListTime, withoutAccents } from "../../utils/chat-helpers";
 import { Avatar } from "../common/Avatar";
 
 /** Por onde a busca começa: tudo, só pessoas (nova conversa) ou dentro da conversa aberta. */
-export type SearchStart = "all" | "users" | "conversation";
+export type SearchStart = "all" | "conversation";
 
 type GlobalSearchModalProps = {
   startWith?: SearchStart;
@@ -22,7 +22,7 @@ type GlobalSearchModalProps = {
   onSelectUser?: (user: { id: string; name: string; email: string }) => void;
   onOpenCreateGroup?: () => void;
   onOpenProfileSettings?: () => void;
-  onOpenFriendRequests?: () => void;
+  onOpenFriends?: () => void;
   activeConversationId?: string | null;
   onlineUserIds?: Set<string>;
 };
@@ -42,19 +42,22 @@ function highlightText(text: string, query: string) {
   const cleanQuery = query.replace(/^[@#!]/, "").trim();
   if (!cleanQuery) return text;
 
-  const escaped = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const regex = new RegExp(`(${escaped})`, "gi");
-  const parts = text.split(regex);
+  const target = withoutAccents(cleanQuery);
+  const plainText = withoutAccents(text);
+  const parts = [];
+  let from = 0;
 
-  return parts.map((part, i) =>
-    regex.test(part) ? (
-      <mark key={i} className="search-highlight">
-        {part}
-      </mark>
-    ) : (
-      part
-    ),
-  );
+  for (let at = plainText.indexOf(target); at !== -1; at = plainText.indexOf(target, from)) {
+    parts.push(
+      text.slice(from, at),
+      <mark key={at} className="search-highlight">
+        {text.slice(at, at + target.length)}
+      </mark>,
+    );
+    from = at + target.length;
+  }
+
+  return [...parts, text.slice(from)];
 }
 
 type UnifiedItem =
@@ -73,7 +76,7 @@ export function GlobalSearchModal({
   onSelectUser,
   onOpenCreateGroup,
   onOpenProfileSettings,
-  onOpenFriendRequests,
+  onOpenFriends,
   activeConversationId,
   onlineUserIds,
 }: GlobalSearchModalProps) {
@@ -124,16 +127,17 @@ export function GlobalSearchModal({
         },
       },
       {
-        id: "friend-requests",
-        title: "Pedidos de amizade",
-        subtitle: "Recebidos e enviados",
+        id: "friends",
+        title: "Adicionar amigo",
+        subtitle: "Pedidos recebidos, enviados e sua lista",
         icon: "person_add",
         keywords: ["amigos", "pedido", "convite", "adicionar", "contato"],
         onAction: () => {
           onClose();
-          onOpenFriendRequests?.();
+          onOpenFriends?.();
         },
-      },    ];
+      },
+    ];
 
     if (!query.trim()) {
       return list;
@@ -144,7 +148,7 @@ export function GlobalSearchModal({
       act.title.toLowerCase().includes(clean) ||
       act.keywords.some((k) => k.includes(clean))
     );
-  }, [query, onClose, onOpenCreateGroup, onOpenProfileSettings, onOpenFriendRequests]);
+  }, [query, onClose, onOpenCreateGroup, onOpenProfileSettings, onOpenFriends]);
 
   // Lista unificada para navegação por teclado (↑ ↓ Enter)
   const unifiedItems = useMemo<UnifiedItem[]>(() => {
@@ -192,7 +196,7 @@ export function GlobalSearchModal({
   useEffect(() => {
     if (isOpen) {
       setQuery("");
-      setCategory(startWith === "users" ? "users" : startWith === "conversation" ? "messages" : "all");
+      setCategory(startWith === "conversation" ? "messages" : "all");
       setInActiveConvOnly(startWith === "conversation" && Boolean(activeConversationId));
       setSelectedIndex(0);
       setLoading(true);

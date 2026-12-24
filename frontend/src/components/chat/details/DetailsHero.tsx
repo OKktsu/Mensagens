@@ -116,7 +116,7 @@ export function DetailsHero({
         {/* Seção Sobre Mim / Bio */}
         {!isGroup && (
           <div className="chat-details-section-box">
-            <span className="chat-details-section-title">Sobre Mim</span>
+            <span className="chat-details-section-title">Sobre mim</span>
             <p className="chat-details-bio-text">
               {targetUser?.bio?.trim() || (
                 <span className="chat-details-empty-sub">Nenhum recado ou descrição configurada.</span>
@@ -129,7 +129,7 @@ export function DetailsHero({
         {!isGroup && (
           <div className="chat-details-meta-row">
             <span className="material-symbols-outlined text-[14px] text-violet-400">calendar_month</span>
-            <span>Membro desde {memberSinceFormatted}</span>
+            <span>Por aqui desde {memberSinceFormatted}</span>
           </div>
         )}
       </div>

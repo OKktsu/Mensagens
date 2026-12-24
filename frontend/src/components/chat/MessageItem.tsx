@@ -20,6 +20,8 @@ type MessageItemProps = {
   isPinned?: boolean;
   /** Mesma pessoa, logo em seguida: esconde foto e nome repetidos. */
   isContinuation?: boolean;
+  /** Em conversa de duas pessoas o nome não acrescenta nada. */
+  showAuthor?: boolean;
   token?: string | null;
   onImageClick?: (url: string) => void;
   onPdfClick?: (url: string, fileName?: string) => void;
@@ -70,6 +72,7 @@ export function MessageItem({
   isRead,
   isPinned = false,
   isContinuation = false,
+  showAuthor = true,
   token,
   onImageClick,
   onPdfClick,
@@ -188,7 +191,7 @@ export function MessageItem({
   return (
     <div
       id={`message-${message.id}`}
-      className={`stitch-message-row group ${isTtlActive ? "has-ttl" : ""} ${isMessageExpired ? "is-expired" : ""} ${message.isOptimistic ? "is-optimistic" : ""} ${message.sendError ? "has-send-error" : ""} ${isContinuation ? "is-continuation" : ""} ${actionsMode ? "has-menu-open" : ""}`}
+      className={`stitch-message-row ${isMine ? "is-mine" : "is-theirs"} ${isTtlActive ? "has-ttl" : ""} ${message.ttl ? "is-whisper" : ""} ${isMessageExpired || isDeleted ? "is-gone" : ""} ${message.isOptimistic ? "is-optimistic" : ""} ${message.sendError ? "has-send-error" : ""} ${isContinuation ? "is-continuation" : ""} ${actionsMode ? "has-menu-open" : ""}`}
       onTouchStart={() => {
         if (!hasActions) return;
         cancelLongPress();
@@ -202,100 +205,34 @@ export function MessageItem({
         if (isTouch && hasActions) event.preventDefault();
       }}
     >
-      <div className="stitch-msg-avatar-col">
-        {showHeader ? (
-          <button
-            type="button"
-            className="stitch-msg-avatar-btn"
-            onClick={() => onUserClick?.(message.sender)}
-            aria-label={`Ver perfil de ${message.sender.name}`}
-          >
-            <Avatar name={message.sender.name} src={message.sender.avatarUrl} size="normal" />
-          </button>
-        ) : (
-          <time className="stitch-msg-side-time" dateTime={message.createdAt}>
-            {formatTime(message.createdAt)}
-          </time>
-        )}
-      </div>
-
-      <div className="stitch-msg-content-col">
-        <div className="stitch-msg-meta-line">
+      {/* Só as falas dos outros têm foto; as minhas ficam à direita. */}
+      {!isMine && (
+        <div className="stitch-msg-avatar-col">
           {showHeader && (
-            <>
-              <button
-                type="button"
-                className={`stitch-msg-author ${isMine ? "is-me" : "is-partner"}`}
-                onClick={() => onUserClick?.(message.sender)}
-              >
-                {isMine ? "Você" : message.sender.name}
-              </button>
-              <time className="stitch-msg-time" dateTime={message.createdAt}>
-                {formatTime(message.createdAt)}
-              </time>
-            </>
-          )}
-
-          {/* BADGE DE AUTODESTRUIÇÃO (TTL) EM TEMPO REAL */}
-          {isTtlActive && secondsRemaining !== null && (
-            <span
-              className={`stitch-msg-ttl-pill ${secondsRemaining <= 10 ? "urgent" : ""}`}
-              title="Mensagem temporária: some quando o tempo acabar"
+            <button
+              type="button"
+              className="stitch-msg-avatar-btn"
+              onClick={() => onUserClick?.(message.sender)}
+              aria-label={`Ver perfil de ${message.sender.name}`}
             >
-              <span className="material-symbols-outlined text-[13px] stitch-ttl-flame-icon">
-                timer
-              </span>
-              <span>{formatRemainingTime(secondsRemaining)}</span>
-            </span>
-          )}
-
-          {isMine && !isDeleted && !isMessageExpired && (
-            message.sendError ? (
-              <span className="stitch-msg-error-container" title="Falha ao enviar mensagem">
-                <span className="material-symbols-outlined stitch-msg-error-icon">error</span>
-                {onRetry && (
-                  <button
-                    type="button"
-                    onClick={() => onRetry(message)}
-                    className="stitch-msg-retry-btn"
-                    title="Tentar enviar novamente"
-                  >
-                    Reenviar
-                  </button>
-                )}
-              </span>
-            ) : message.isOptimistic ? (
-              <span
-                className="material-symbols-outlined stitch-msg-check pending"
-                title="Enviando..."
-              >
-                schedule
-              </span>
-            ) : (
-              <span
-                className={`material-symbols-outlined stitch-msg-check ${
-                  isRead ? "read" : "delivered"
-                }`}
-                title={isRead ? "Lida" : "Enviada"}
-              >
-                done_all
-              </span>
-            )
-          )}
-          {message.isEdited && !isDeleted && !isMessageExpired && (
-            <span className="stitch-msg-edited-tag">editada</span>
-          )}
-          {isStarred && (
-            <span className="material-symbols-outlined stitch-msg-star" title="Nos seus favoritos">
-              star
-            </span>
+              <Avatar name={message.sender.name} src={message.sender.avatarUrl} size="normal" />
+            </button>
           )}
         </div>
+      )}
 
+      <div className="stitch-msg-content-col">
+        {showHeader && showAuthor && !isMine && (
+          <button type="button" className="stitch-msg-author" onClick={() => onUserClick?.(message.sender)}>
+            {message.sender.name}
+          </button>
+        )}
+
+        <div className="balloon">
         {/* Tag de Mensagem Encaminhada */}
         {message.isForwarded && (
           <div className="stitch-msg-forwarded">
-            <span className="material-symbols-outlined text-[13px]">reply</span>
+            <span className="material-symbols-outlined text-[13px]" aria-hidden="true">forward</span>
             <span>Encaminhada</span>
           </div>
         )}
@@ -437,6 +374,65 @@ export function MessageItem({
             )}
           </div>
         )}
+
+          <div className="balloon-foot">
+          {/* BADGE DE AUTODESTRUIÇÃO (TTL) EM TEMPO REAL */}
+          {isTtlActive && secondsRemaining !== null && (
+            <span
+              className={`stitch-msg-ttl-pill ${secondsRemaining <= 10 ? "urgent" : ""}`}
+              title="Mensagem temporária: some quando o tempo acabar"
+            >
+              <span className="material-symbols-outlined text-[13px] stitch-ttl-flame-icon">
+                timer
+              </span>
+              <span>{formatRemainingTime(secondsRemaining)}</span>
+            </span>
+          )}
+
+          {isMine && !isDeleted && !isMessageExpired && (
+            message.sendError ? (
+              <span className="stitch-msg-error-container" title="Falha ao enviar mensagem">
+                <span className="material-symbols-outlined stitch-msg-error-icon">error</span>
+                {onRetry && (
+                  <button
+                    type="button"
+                    onClick={() => onRetry(message)}
+                    className="stitch-msg-retry-btn"
+                    title="Tentar enviar novamente"
+                  >
+                    Reenviar
+                  </button>
+                )}
+              </span>
+            ) : message.isOptimistic ? (
+              <span
+                className="material-symbols-outlined stitch-msg-check pending"
+                title="Enviando..."
+              >
+                schedule
+              </span>
+            ) : (
+              <span
+                className={`material-symbols-outlined stitch-msg-check ${
+                  isRead ? "read" : "delivered"
+                }`}
+                title={isRead ? "Lida" : "Enviada"}
+              >
+                done_all
+              </span>
+            )
+          )}
+          {message.isEdited && !isDeleted && !isMessageExpired && (
+            <span className="stitch-msg-edited-tag">editada</span>
+          )}
+          {isStarred && (
+            <span className="material-symbols-outlined stitch-msg-star" title="Nos seus favoritos">
+              star
+            </span>
+          )}
+            <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
+          </div>
+        </div>
 
         {/* Linha de Reações Agrupadas */}
         {groupedReactions.size > 0 && !isDeleted && (

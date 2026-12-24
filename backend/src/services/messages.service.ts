@@ -359,6 +359,11 @@ export async function deleteMessage(
     select: messageSelect,
   });
 
+  await prisma.conversation.updateMany({
+    where: { id: conversationId, pinnedMessageId: messageId },
+    data: { pinnedMessageId: null },
+  });
+
   emitMessageDeleted({ conversationId, messageId });
 
   return deletedMessage;
@@ -452,6 +457,21 @@ export async function toggleStarMessage(
     });
     return { isStarred: true };
   }
+}
+
+/** Mensagens que a pessoa favoritou nas conversas de que ainda participa. */
+export async function listStarredMessages(userId: string) {
+  const starred = await prisma.starredMessage.findMany({
+    where: {
+      userId,
+      message: { isDeleted: false, conversation: { members: { some: { userId } } } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: { message: { select: messageSelect } },
+  });
+
+  return Promise.all(starred.map(({ message }) => enrichMessageWithSignedUrls(message)));
 }
 
 export async function pinMessage(

@@ -3,6 +3,7 @@ import { ConversationRequestStatus } from "@prisma/client";
 import { prisma } from "../database/prisma.js";
 import {
   emitConversationRequestReceived,
+  emitConversationsChanged,
   emitFriendshipCreated,
 } from "../realtime/socket.js";
 import { findOrCreateDirectConversation } from "./conversations.service.js";
@@ -204,6 +205,12 @@ async function updatePendingRequest(
   if (!result.count) {
     throw new AppError("Pedido pendente não encontrado.", 404);
   }
+
+  const { senderId, receiverId } = await prisma.conversationRequest.findUniqueOrThrow({
+    where: { id: requestId },
+    select: { senderId: true, receiverId: true },
+  });
+  emitConversationsChanged([senderId, receiverId]);
 }
 
 export function rejectConversationRequest(requestId: string, receiverId: string) {

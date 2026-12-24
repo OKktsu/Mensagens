@@ -7,6 +7,7 @@ import { DetailsMediaGrid } from "./details/DetailsMediaGrid";
 import { DetailsDocsList } from "./details/DetailsDocsList";
 import { DetailsLinksList, LinkItem } from "./details/DetailsLinksList";
 import { DetailsPinnedList } from "./details/DetailsPinnedList";
+import { GroupActions } from "./details/GroupActions";
 import { DetailsMembersList } from "./details/DetailsMembersList";
 
 export type DetailsViewMode = "overview" | "media" | "docs" | "links" | "pinned" | "members";
@@ -24,6 +25,9 @@ type ChatDetailsSidebarProps = {
   onPdfClick?: (url: string, fileName?: string) => void;
   onJumpToMessage?: (messageId: string) => void;
   onUserClick?: (user: User) => void;
+  onRenameGroup: (title: string) => Promise<void>;
+  onAddPeople: () => void;
+  onLeaveGroup: () => Promise<void>;
 };
 
 const PAGE_SIZE = 20;
@@ -41,6 +45,9 @@ export function ChatDetailsSidebar({
   onPdfClick,
   onJumpToMessage,
   onUserClick,
+  onRenameGroup,
+  onAddPeople,
+  onLeaveGroup,
 }: ChatDetailsSidebarProps) {
   const [viewMode, setViewMode] = useState<DetailsViewMode>("overview");
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
@@ -53,6 +60,10 @@ export function ChatDetailsSidebar({
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [viewMode, conversation?.id]);
+
+  useEffect(() => {
+    setViewMode("overview");
+  }, [conversation?.id]);
 
   // Tecla ESC para voltar de sub-view ou fechar
   useEffect(() => {
@@ -180,7 +191,7 @@ export function ChatDetailsSidebar({
     : targetUser?.name || "Conversa";
 
   const userHandle = targetUser?.email
-    ? `@${targetUser.email.split("@")[0]}`
+    ? targetUser.email
     : isGroup
     ? `${conversation.members.length} pessoas`
     : "";
@@ -298,6 +309,16 @@ export function ChatDetailsSidebar({
                   isCompact={true}
                 />
               </DetailsSectionCard>
+            )}
+
+            {isGroup && (
+              <GroupActions
+                key={conversation.id}
+                title={title}
+                onRename={onRenameGroup}
+                onAddPeople={onAddPeople}
+                onLeave={onLeaveGroup}
+              />
             )}
 
             {/* MÍDIAS (EMERALD) */}

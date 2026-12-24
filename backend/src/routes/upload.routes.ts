@@ -1,5 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
+import { asyncHandler } from "../middlewares/async-handler.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import { uploadToStorage } from "../config/supabase.js";
 import { AppError } from "../utils/app-error.js";
@@ -20,7 +21,7 @@ uploadRoutes.post(
   "/",
   authMiddleware,
   upload.single("file"),
-  async (request, response) => {
+  asyncHandler(async (request, response) => {
     const file = request.file;
 
     if (!file) {
@@ -52,10 +53,7 @@ uploadRoutes.post(
       });
     } catch (err) {
       console.error("[Upload] Erro ao enviar para o Supabase:", err);
-      throw new AppError(
-        err instanceof Error ? err.message : "Falha ao processar upload do arquivo.",
-        500,
-      );
+      throw new AppError("Não foi possível enviar o arquivo agora. Tente de novo em instantes.", 500);
     }
-  },
+  }),
 );

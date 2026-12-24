@@ -1,3 +1,4 @@
+import { createSignedMediaUrl } from "../config/supabase.js";
 import { prisma } from "../database/prisma.js";
 import { emitConversationRead } from "../realtime/socket.js";
 import { AppError } from "../utils/app-error.js";
@@ -43,6 +44,8 @@ export async function listConversations(userId: string) {
               id: true,
               name: true,
               email: true,
+              createdAt: true,
+              avatarUrl: true,
             },
           },
         },
@@ -55,6 +58,8 @@ export async function listConversations(userId: string) {
         select: {
           id: true,
           content: true,
+          type: true,
+          fileName: true,
           createdAt: true,
           sender: {
             select: {
@@ -88,11 +93,14 @@ export async function listConversations(userId: string) {
         createdAt: conversation.createdAt,
         updatedAt: conversation.updatedAt,
         unreadCount,
-        members: conversation.members.map((m) => ({
+        members: await Promise.all(conversation.members.map(async (m) => ({
           userId: m.userId,
           lastReadAt: m.lastReadAt,
-          user: m.user,
-        })),
+          user: {
+            ...m.user,
+            avatarUrl: m.user.avatarUrl ? await createSignedMediaUrl(m.user.avatarUrl) : null,
+          },
+        }))),
         messages: conversation.messages,
       };
     }),
@@ -256,6 +264,7 @@ export async function createGroupConversation(
     },
     select: {
       id: true,
+      name: true,
     },
   });
 
@@ -277,7 +286,10 @@ export async function createGroupConversation(
 
   const allMemberIds = [currentUserId, ...uniqueParticipantIds];
 
-  const trimmedTitle = title?.trim() || null;
+  // Sem nome, o grupo leva o primeiro nome de cada pessoa. O título é o que diferencia um grupo de uma conversa direta.
+  const trimmedTitle =
+    title?.trim() ||
+    `Grupo: ${foundUsers.map((user) => user.name.split(" ")[0]).join(", ")}`.slice(0, 60);
 
   return prisma.conversation.create({
     data: {

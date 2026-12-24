@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import type { User } from "../../services/api";
+import { faceColor } from "../common/Avatar";
 
 type UserProfilePopoverProps = {
   user: User;
@@ -9,6 +10,9 @@ type UserProfilePopoverProps = {
   onStartVoiceCall?: () => void;
   onStartVideoCall?: () => void;
   isSelf?: boolean;
+  /** Aparece no lugar de Conversar quando a pessoa ainda não é amiga. */
+  onAddFriend?: () => void;
+  isRequestSent?: boolean;
 };
 
 export function UserProfilePopover({
@@ -19,6 +23,8 @@ export function UserProfilePopover({
   onStartVoiceCall,
   onStartVideoCall,
   isSelf = false,
+  onAddFriend,
+  isRequestSent = false,
 }: UserProfilePopoverProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -40,7 +46,7 @@ export function UserProfilePopover({
       })
     : "Recentemente";
 
-  const userHandle = `@${user.email ? user.email.split("@")[0] : "user"}`;
+  const userHandle = user.email;
   const initial = user.name ? user.name.slice(0, 1).toUpperCase() : "U";
 
   return (
@@ -78,7 +84,7 @@ export function UserProfilePopover({
             ) : (
               <div
                 className="profile-preview-avatar-fallback"
-                style={{ backgroundColor: user.bannerColor || "#7c3aed" }}
+                style={{ backgroundColor: faceColor(user.name) }}
               >
                 {initial}
               </div>
@@ -110,6 +116,20 @@ export function UserProfilePopover({
           {/* AÇÕES RÁPIDAS (SE NÃO FOR O PRÓPRIO USUÁRIO) */}
           {!isSelf && (
             <div className="profile-popover-actions-group">
+              {isRequestSent && <span className="friend-state">Pedido enviado</span>}
+              {onAddFriend && (
+                <button
+                  type="button"
+                  className="profile-popover-action-btn primary"
+                  onClick={() => {
+                    onAddFriend();
+                    onClose();
+                  }}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">person_add</span>
+                  <span>Adicionar amigo</span>
+                </button>
+              )}
               {onSendMessage && (
                 <button
                   type="button"
@@ -157,7 +177,7 @@ export function UserProfilePopover({
 
           {/* BIO */}
           <div className="profile-preview-section">
-            <h4 className="profile-preview-section-heading">SOBRE MIM</h4>
+            <h4 className="profile-preview-section-heading">Sobre mim</h4>
             <p className="profile-preview-bio-text">
               {user.bio?.trim() || <span className="text-slate-500 italic">Nenhuma descrição adicionada ainda.</span>}
             </p>
@@ -165,7 +185,7 @@ export function UserProfilePopover({
 
           {/* JOIN DATE */}
           <div className="profile-preview-section">
-            <h4 className="profile-preview-section-heading">MEMBRO DESDE</h4>
+            <h4 className="profile-preview-section-heading">Por aqui desde</h4>
             <div className="flex items-center gap-1.5 text-xs text-slate-300 font-medium">
               <span className="material-symbols-outlined text-[15px] text-slate-400">calendar_month</span>
               <span>{memberSinceFormatted}</span>

@@ -151,4 +151,7 @@ export function reconcileOptimisticMessage(
   return addMessageIfMissing(currentMessages, realMessage);
 }
 
-
+/** Troca letra por letra, para as posições continuarem iguais às do texto original. */
+export function withoutAccents(text: string) {
+  return text.replace(/[À-ÿ]/g, (letter) => letter.normalize("NFD")[0]).toLowerCase();
+}

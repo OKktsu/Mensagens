@@ -4,6 +4,7 @@ import {
   createMessage,
   deleteMessage,
   listMessages,
+  listStarredMessages,
   pinMessage,
   toggleReaction,
   toggleStarMessage,
@@ -18,6 +19,12 @@ function getAuthenticatedUserId(request: Request) {
   }
 
   return request.userId;
+}
+
+export async function starred(request: Request, response: Response) {
+  const messages = await listStarredMessages(getAuthenticatedUserId(request));
+
+  return response.json({ messages });
 }
 
 export async function index(request: Request, response: Response) {

@@ -1,4 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../database/prisma.js";
+import { findConversationIds, findMessageIds, findUserIds } from "../utils/accents.js";
 
 export type SearchCategory =
   | "all"
@@ -166,33 +168,27 @@ export async function searchContent(
   const shouldFetchMessages =
     effectiveCategory !== "users" && effectiveCategory !== "conversations";
 
-  let messageWhere: any = {
+  const [messageIds, conversationIds, userIds] = await Promise.all([
+    shouldFetchMessages ? findMessageIds(userId, effectiveQuery, conversationId) : [],
+    shouldFetchConversations ? findConversationIds(userId, effectiveQuery) : [],
+    shouldFetchUsers ? findUserIds(effectiveQuery) : [],
+  ]);
+
+  const messageWhere: Prisma.MessageWhereInput = {
+    id: { in: messageIds },
     isDeleted: false,
     conversation: userConversationFilter,
   };
 
   if (effectiveCategory === "media") {
     messageWhere.type = "image";
-    messageWhere.content = { contains: effectiveQuery, mode: "insensitive" };
   } else if (effectiveCategory === "files") {
     messageWhere.type = "file";
-    messageWhere.OR = [
-      { fileName: { contains: effectiveQuery, mode: "insensitive" } },
-      { content: { contains: effectiveQuery, mode: "insensitive" } },
-    ];
   } else if (effectiveCategory === "links") {
-    messageWhere.AND = [
-      {
-        OR: [
-          { content: { contains: "http://", mode: "insensitive" } },
-          { content: { contains: "https://", mode: "insensitive" } },
-        ],
-      },
-      { content: { contains: effectiveQuery, mode: "insensitive" } },
+    messageWhere.OR = [
+      { content: { contains: "http://", mode: "insensitive" } },
+      { content: { contains: "https://", mode: "insensitive" } },
     ];
-  } else {
-    // effectiveCategory === "messages" || effectiveCategory === "all"
-    messageWhere.content = { contains: effectiveQuery, mode: "insensitive" };
   }
 
   const [conversationsRaw, usersRaw, messagesRaw] = await Promise.all([
@@ -201,18 +197,7 @@ export async function searchContent(
       ? prisma.conversation.findMany({
           where: {
             members: { some: { userId } },
-            OR: [
-              { title: { contains: effectiveQuery, mode: "insensitive" } },
-              {
-                members: {
-                  some: {
-                    user: {
-                      name: { contains: effectiveQuery, mode: "insensitive" },
-                    },
-                  },
-                },
-              },
-            ],
+            id: { in: conversationIds },
           },
           include: {
             members: {
@@ -246,12 +231,7 @@ export async function searchContent(
     shouldFetchUsers
       ? prisma.user.findMany({
           where: {
-            id: { not: userId },
-            OR: [
-              { name: { contains: effectiveQuery, mode: "insensitive" } },
-              { email: { contains: effectiveQuery, mode: "insensitive" } },
-              { customStatus: { contains: effectiveQuery, mode: "insensitive" } },
-            ],
+            id: { not: userId, in: userIds },
           },
           select: {
             id: true,

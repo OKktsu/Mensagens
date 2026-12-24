@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { ComponentProps, useMemo } from "react";
 import type { Conversation, CallRecord, AuthUser } from "../../services/api";
-import { isGroupConversation } from "../../utils/chat-helpers";
 import { SidebarHeader, SidebarTab } from "./SidebarHeader";
 import { ConversationList } from "./ConversationList";
 import { CallList } from "./CallList";
+import { FriendsPanel } from "./FriendsPanel";
 import { ProfileDock } from "./ProfileDock";
 
 type SidebarProps = {
@@ -25,9 +25,8 @@ type SidebarProps = {
   onLogout: () => void;
   onOpenCreateGroup: () => void;
   onOpenSearch: () => void;
-  onOpenNewChat: () => void;
-  pendingRequestCount?: number;
-  onOpenFriendRequests: () => void;
+  onOpenStarred: () => void;
+  friendsPanel: ComponentProps<typeof FriendsPanel>;
   onOpenProfile: () => void;
   isMicMuted: boolean;
   isAudioMuted: boolean;
@@ -57,9 +56,8 @@ export function Sidebar({
   onLogout,
   onOpenCreateGroup,
   onOpenSearch,
-  onOpenNewChat,
-  pendingRequestCount = 0,
-  onOpenFriendRequests,
+  onOpenStarred,
+  friendsPanel,
   onOpenProfile,
   isMicMuted,
   isAudioMuted,
@@ -69,40 +67,25 @@ export function Sidebar({
   onToggleAudio,
   onToggleVideo,
 }: SidebarProps) {
-  // As abas mostram mensagens não lidas, não o total de conversas.
-  const { unreadChats, unreadGroups } = useMemo(() => {
-    let all = 0;
-    let groups = 0;
-    for (const conversation of conversations) {
-      const unread = conversation.unreadCount ?? 0;
-      all += unread;
-      if (isGroupConversation(conversation)) groups += unread;
-    }
-    return { unreadChats: all, unreadGroups: groups };
-  }, [conversations]);
+  // A aba mostra mensagens não lidas, não o total de conversas.
+  const unreadChats = useMemo(
+    () => conversations.reduce((total, conversation) => total + (conversation.unreadCount ?? 0), 0),
+    [conversations],
+  );
 
   return (
     <aside className="sidebar" aria-label="Conversas">
       <SidebarHeader
         activeTab={activeTab}
         onTabChange={onTabChange}
-        onOpenCreateGroup={onOpenCreateGroup}
         onOpenSearch={onOpenSearch}
-        onOpenNewChat={onOpenNewChat}
-        onOpenFriendRequests={onOpenFriendRequests}
         unreadChats={unreadChats}
-        unreadGroups={unreadGroups}
+        pendingRequests={friendsPanel.receivedRequests.length}
       />
 
-      {pendingRequestCount > 0 && (
-        <button type="button" className="sidebar-requests-notice" onClick={onOpenFriendRequests}>
-          <span className="material-symbols-outlined" aria-hidden="true">person_add</span>
-          <span>{pendingRequestCount === 1 ? "1 pedido de amizade" : `${pendingRequestCount} pedidos de amizade`}</span>
-          <span className="sidebar-requests-notice-action">Ver</span>
-        </button>
-      )}
-
-      {activeTab === "calls" ? (
+      {activeTab === "friends" ? (
+        <FriendsPanel {...friendsPanel} />
+      ) : activeTab === "calls" ? (
         <CallList
           calls={calls}
           currentUserId={currentUserId}
@@ -116,13 +99,12 @@ export function Sidebar({
           currentUserId={currentUserId}
           typingMap={typingMap}
           onlineUserIds={onlineUserIds}
-          groupsOnly={activeTab === "groups"}
           isLoading={isLoading}
           loadError={loadError}
           onRetryLoad={onRetryLoad}
           onSelectConversation={onSelectConversation}
           onOpenCreateGroup={onOpenCreateGroup}
-          onOpenNewChat={onOpenNewChat}
+          onOpenFriends={() => onTabChange("friends")}
         />
       )}
 
@@ -130,6 +112,7 @@ export function Sidebar({
         currentUser={currentUser}
         onLogout={onLogout}
         onOpenProfile={onOpenProfile}
+        onOpenStarred={onOpenStarred}
         isMicMuted={isMicMuted}
         isAudioMuted={isAudioMuted}
         isVideoOff={isVideoOff}

@@ -552,6 +552,13 @@ export function emitFriendshipCreated(userId: string) {
   io?.to("user:" + userId).emit("friendship:created");
 }
 
+/** Nome, participantes ou amizade mudaram: cada pessoa recarrega sua lista. */
+export function emitConversationsChanged(userIds: string[]) {
+  for (const userId of userIds) {
+    io?.to("user:" + userId).emit("conversations:changed");
+  }
+}
+
 export function emitConversationCreated(userIds: string[]) {
   for (const userId of userIds) {
     io?.to("user:" + userId).emit("conversation:created");

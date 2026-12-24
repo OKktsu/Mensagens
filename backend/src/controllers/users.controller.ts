@@ -8,7 +8,7 @@ import {
   updateUserBanner,
 } from "../services/users.service.js";
 import { uploadToStorage } from "../config/supabase.js";
-import { listFriends, searchPeople } from "../services/friends.service.js";
+import { listFriends, removeFriend, searchPeople } from "../services/friends.service.js";
 import { emitUserProfileUpdated } from "../realtime/socket.js";
 
 export async function index(request: Request, response: Response) {
@@ -36,6 +36,17 @@ export async function search(request: Request, response: Response) {
     users,
   });
 }
+
+export async function unfriend(request: Request, response: Response) {
+  if (!request.userId) {
+    throw new AppError("Usuário não autenticado.", 401);
+  }
+
+  await removeFriend(request.userId, String(request.params.friendId));
+
+  return response.json({ ok: true });
+}
+
 export async function getProfile(request: Request, response: Response) {
   const targetUserId = request.params.id || request.userId;
   if (!targetUserId) {

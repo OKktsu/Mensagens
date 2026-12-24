@@ -1,11 +1,15 @@
 import { useState, useMemo, FormEvent } from "react";
+import { withoutAccents } from "../../utils/chat-helpers";
 import type { User } from "../../services/api";
 import { Avatar } from "../common/Avatar";
 
 type CreateGroupModalProps = {
   isOpen: boolean;
   onClose: () => void;
+  /** Quem pode ser escolhido. */
   users: User[];
+  /** Nome do grupo que já existe, quando é para pôr mais gente nele. */
+  addingTo?: string;
   onCreateGroup: (participantIds: string[], title?: string) => Promise<void>;
 };
 
@@ -13,6 +17,7 @@ export function CreateGroupModal({
   isOpen,
   onClose,
   users,
+  addingTo,
   onCreateGroup,
 }: CreateGroupModalProps) {
   const [title, setTitle] = useState("");
@@ -22,13 +27,13 @@ export function CreateGroupModal({
   const [error, setError] = useState("");
 
   const filteredUsers = useMemo(() => {
-    const normalized = searchText.trim().toLowerCase();
+    const normalized = withoutAccents(searchText.trim());
     if (!normalized) {
       return users;
     }
     return users.filter(
       (user) =>
-        user.name.toLowerCase().includes(normalized) ||
+        withoutAccents(user.name).includes(normalized) ||
         user.email.toLowerCase().includes(normalized),
     );
   }, [users, searchText]);
@@ -49,7 +54,7 @@ export function CreateGroupModal({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (selectedUserIds.length < 1) {
-      setError("Selecione pelo menos 1 contato para criar o grupo.");
+      setError("Escolha pelo menos uma pessoa.");
       return;
     }
 
@@ -66,7 +71,7 @@ export function CreateGroupModal({
       setError(
         caughtError instanceof Error
           ? caughtError.message
-          : "Não foi possível criar o grupo.",
+          : "Não deu certo. Tente de novo.",
       );
     } finally {
       setIsSubmitting(false);
@@ -95,7 +100,9 @@ export function CreateGroupModal({
             <div className="friend-requests-icon-badge">
               <span className="material-symbols-outlined" aria-hidden="true">group_add</span>
             </div>
-            <h2 id="modal-title" className="friend-requests-title">Novo grupo</h2>
+            <h2 id="modal-title" className="friend-requests-title">
+              {addingTo ? "Adicionar pessoas" : "Novo grupo"}
+            </h2>
           </div>
           <button
             type="button"
@@ -109,9 +116,9 @@ export function CreateGroupModal({
         </header>
 
         <form onSubmit={handleSubmit} className="modal-form">
-          <div className="modal-field">
+          {!addingTo && <div className="modal-field">
             <label className="modal-label" htmlFor="group-name-input">
-              Nome do Grupo <span className="modal-optional-hint">(opcional)</span>
+              Nome do grupo <span className="modal-optional-hint">(opcional)</span>
             </label>
             <div className="modal-input-wrapper">
               <span className="material-symbols-outlined modal-input-icon">groups</span>
@@ -125,11 +132,11 @@ export function CreateGroupModal({
                 autoFocus
               />
             </div>
-          </div>
+          </div>}
 
           <div className="modal-members-section">
             <div className="modal-section-title">
-              <span>Adicionar Membros</span>
+              <span>{addingTo ? `Quem entra em ${addingTo}?` : "Quem participa?"}</span>
               <span className="modal-selected-badge">
                 {selectedUserIds.length}{" "}
                 {selectedUserIds.length === 1 ? "selecionado" : "selecionados"}
@@ -180,7 +187,7 @@ export function CreateGroupModal({
                         <span className="material-symbols-outlined text-[13px]">check</span>
                       )}
                     </div>
-                    <Avatar name={user.name} size="small" />
+                    <Avatar name={user.name} src={user.avatarUrl} size="small" />
                     <div className="modal-user-details">
                       <span className="modal-user-name">{user.name}</span>
                       <span className="modal-user-email">{user.email}</span>
@@ -192,7 +199,13 @@ export function CreateGroupModal({
               {!filteredUsers.length && (
                 <div className="modal-empty-state">
                   <span className="material-symbols-outlined text-[24px] text-gray-500 mb-1">person_search</span>
-                  <p>Nenhum contato encontrado</p>
+                  <p>
+                    {users.length > 0
+                      ? "Nenhum amigo com esse nome"
+                      : addingTo
+                        ? "Todos os seus amigos já estão no grupo"
+                        : "Adicione um amigo antes de criar um grupo"}
+                  </p>
                 </div>
               )}
             </div>
@@ -222,12 +235,12 @@ export function CreateGroupModal({
               {isSubmitting ? (
                 <>
                   <span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
-                  <span>Criando...</span>
+                  <span>{addingTo ? "Adicionando..." : "Criando..."}</span>
                 </>
               ) : (
                 <>
-                  <span className="material-symbols-outlined text-[16px]">check</span>
-                  <span>Criar grupo</span>
+                  <span className="material-symbols-outlined" aria-hidden="true">check</span>
+                  <span>{addingTo ? "Adicionar" : "Criar grupo"}</span>
                 </>
               )}
             </button>

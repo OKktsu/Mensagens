@@ -36,7 +36,7 @@ export function DetailsMembersList({
               <div className="details-member-info">
                 <strong className="details-member-name">{u.name}</strong>
                 <span className="details-member-email">
-                  {u.email ? `@${u.email.split("@")[0]}` : "membro"}
+                  {u.email}
                 </span>
               </div>
             </div>

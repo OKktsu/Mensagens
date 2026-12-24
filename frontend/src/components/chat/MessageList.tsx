@@ -12,6 +12,7 @@ type MessageListProps = {
   currentUserId: string;
   recipientLastReadAt?: string | null;
   pinnedMessageId?: string | null;
+  typingText?: string | null;
   token?: string | null;
   isLoading?: boolean;
   hasMore?: boolean;
@@ -87,6 +88,7 @@ export function MessageList({
   currentUserId,
   recipientLastReadAt,
   pinnedMessageId,
+  typingText,
   token,
   isLoading = false,
   hasMore = false,
@@ -275,7 +277,7 @@ export function MessageList({
       <div className="stitch-empty-messages-pane">
         <span className="material-symbols-outlined stitch-empty-hero-icon">forum</span>
         <h3 className="stitch-empty-title">Nenhuma conversa selecionada</h3>
-        <p className="stitch-empty-subtitle">Escolha alguém na lista ao lado ou comece uma conversa pelo botão +.</p>
+        <p className="stitch-empty-subtitle">Escolha uma na lista ao lado, ou abra Amigos para chamar alguém.</p>
       </div>
     );
   }
@@ -345,6 +347,7 @@ export function MessageList({
                   isRead={isRead}
                   isPinned={isPinned}
                   isContinuation={isContinuation}
+                  showAuthor={isGroupConversation(conversation)}
                   token={token}
                   onImageClick={onImageClick}
                   onPdfClick={onPdfClick}
@@ -363,6 +366,12 @@ export function MessageList({
               </Fragment>
             );
           })}
+          {typingText && (
+            <div className="thought-row" role="status">
+              <span className="thought-balloon" aria-hidden="true"><i /><i /><i /></span>
+              <span className="thought-text">{typingText}</span>
+            </div>
+          )}
           <div ref={bottomRef} style={{ height: 1 }} />
         </div>
       </div>

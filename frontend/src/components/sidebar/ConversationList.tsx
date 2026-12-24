@@ -15,13 +15,12 @@ type ConversationListProps = {
   currentUserId: string;
   typingMap?: Record<string, string[]>;
   onlineUserIds?: Set<string>;
-  groupsOnly?: boolean;
   isLoading?: boolean;
   loadError?: string;
   onRetryLoad?: () => void;
   onSelectConversation: (conversationId: string) => void;
   onOpenCreateGroup: () => void;
-  onOpenNewChat: () => void;
+  onOpenFriends: () => void;
 };
 
 function ConversationListSkeleton() {
@@ -65,21 +64,17 @@ export function ConversationList({
   currentUserId,
   typingMap,
   onlineUserIds,
-  groupsOnly = false,
   isLoading = false,
   loadError,
   onRetryLoad,
   onSelectConversation,
   onOpenCreateGroup,
-  onOpenNewChat,
+  onOpenFriends,
 }: ConversationListProps) {
-  // Uma lista só, da mais recente para a mais antiga; a aba Grupos apenas filtra.
   const visibleConversations = useMemo(
     () =>
-      conversations
-        .filter((conversation) => !groupsOnly || isGroupConversation(conversation))
-        .sort((a, b) => getLastActivity(b).localeCompare(getLastActivity(a))),
-    [conversations, groupsOnly],
+      [...conversations].sort((a, b) => getLastActivity(b).localeCompare(getLastActivity(a))),
+    [conversations],
   );
 
   if (isLoading) {
@@ -100,22 +95,27 @@ export function ConversationList({
   if (visibleConversations.length === 0) {
     return (
       <div className="conversation-list-empty">
-        <span className="material-symbols-outlined" aria-hidden="true">{groupsOnly ? "groups" : "forum"}</span>
-        <strong>{groupsOnly ? "Nenhum grupo ainda" : "Nenhuma conversa ainda"}</strong>
-        <p>
-          {groupsOnly
-            ? "Crie um grupo para falar com vários amigos ao mesmo tempo."
-            : "Encontre alguém pelo nome ou e-mail e mande a primeira mensagem."}
-        </p>
-        <button type="button" onClick={groupsOnly ? onOpenCreateGroup : onOpenNewChat}>
-          {groupsOnly ? "Criar grupo" : "Encontrar pessoas"}
-        </button>
+        <span className="material-symbols-outlined" aria-hidden="true">forum</span>
+        <strong>Nenhuma conversa ainda</strong>
+        <p>Adicione um amigo pelo nome ou e-mail. Quando ele aceitar, a conversa aparece aqui.</p>
+        <button type="button" onClick={onOpenFriends}>Adicionar amigo</button>
       </div>
     );
   }
 
   return (
-    <ul className="conversation-stream-viewport" aria-label={groupsOnly ? "Grupos" : "Conversas"}>
+    <>
+    <div className="list-shortcuts">
+      <button type="button" className="btn btn-main" onClick={onOpenFriends}>
+        <span className="material-symbols-outlined" aria-hidden="true">person_add</span>
+        Adicionar amigo
+      </button>
+      <button type="button" className="btn" onClick={onOpenCreateGroup}>
+        <span className="material-symbols-outlined" aria-hidden="true">group_add</span>
+        Novo grupo
+      </button>
+    </div>
+    <ul className="conversation-stream-viewport" aria-label="Conversas">
       {visibleConversations.map((conversation) => {
         const isGroup = isGroupConversation(conversation);
         const isSelected = conversation.id === selectedConversationId;
@@ -167,5 +167,6 @@ export function ConversationList({
         );
       })}
     </ul>
+    </>
   );
 }

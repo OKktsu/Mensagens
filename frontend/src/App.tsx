@@ -28,20 +28,24 @@ import {
   unpinMessage,
   SendMessagePayload,
   ApiError,
+  removeFriend,
+  renameGroup,
+  addGroupMembers,
+  leaveGroup,
 } from "./services/api";
 import { TypingPayload } from "./services/socket";
 import { useAuth } from "./hooks/useAuth";
 import { useChatSocket } from "./hooks/useChatSocket";
 import { useWebRTCCall } from "./hooks/useWebRTCCall";
 import { useGroupWebRTCCall } from "./hooks/useGroupWebRTCCall";
-import { addMessageIfMissing, getLastActivity, reconcileOptimisticMessage } from "./utils/chat-helpers";
+import { addMessageIfMissing, getConversationTitle, getLastActivity, reconcileOptimisticMessage } from "./utils/chat-helpers";
 import { MOBILE_QUERY, useMediaQuery } from "./hooks/useMediaQuery";
 import { AuthScreen } from "./components/auth/AuthScreen";
 import { Sidebar } from "./components/sidebar/Sidebar";
 import { SidebarTab } from "./components/sidebar/SidebarHeader";
 import { ChatPanel } from "./components/chat/ChatPanel";
 import { CreateGroupModal } from "./components/sidebar/CreateGroupModal";
-import { FriendRequestsModal } from "./components/sidebar/FriendRequestsModal";
+import { StarredMessagesModal } from "./components/chat/StarredMessagesModal";
 import { ForwardMessageModal } from "./components/chat/ForwardMessageModal";
 import { IncomingCallModal } from "./components/call/IncomingCallModal";
 import { ActiveCallModal } from "./components/call/ActiveCallModal";
@@ -79,7 +83,8 @@ export function App() {
     setSearchStart(start);
     setIsSearchOpen(true);
   }, []);
-  const [isFriendRequestsOpen, setIsFriendRequestsOpen] = useState(false);
+  const [isStarredOpen, setIsStarredOpen] = useState(false);
+  const [isAddingPeople, setIsAddingPeople] = useState(false);
   const [receivedRequests, setReceivedRequests] = useState<ConversationRequest[]>([]);
   const [sentRequests, setSentRequests] = useState<ConversationRequest[]>([]);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -286,7 +291,12 @@ export function App() {
       current.map((msg) => (msg.id === updatedMessage.id ? { ...msg, ...updatedMessage } : msg))
     );
     setConversations((current) =>
-      current.map((c) => {
+      current.map((conversation) => {
+        const pinned = conversation.pinnedMessage;
+        const c =
+          pinned?.id === updatedMessage.id
+            ? { ...conversation, pinnedMessage: { ...pinned, content: updatedMessage.content } }
+            : conversation;
         if (c.id === updatedMessage.conversationId && c.messages?.[0]?.id === updatedMessage.id) {
           return {
             ...c,
@@ -318,7 +328,11 @@ export function App() {
       })
     );
     setConversations((current) =>
-      current.map((c) => {
+      current.map((conversation) => {
+        const c =
+          conversation.pinnedMessageId === payload.messageId
+            ? { ...conversation, pinnedMessageId: null, pinnedMessage: undefined }
+            : conversation;
         if (c.id === payload.conversationId && c.messages?.[0]?.id === payload.messageId) {
           const targetMsg = c.messages[0];
           const isTtl = Boolean(targetMsg.ttl || targetMsg.expiresAt);
@@ -465,7 +479,13 @@ export function App() {
     // Uma amizade nova também cria a conversa, então a lista precisa vir junto.
     Promise.all([
       refreshFriendData(authToken),
-      getConversations(authToken).then((response) => setConversations(response.conversations)),
+      getConversations(authToken).then((response) => {
+        setConversations(response.conversations);
+        // Quem saiu do grupo não pode continuar com ele aberto.
+        setSelectedConversationId((current) =>
+          response.conversations.some((conversation) => conversation.id === current) ? current : null,
+        );
+      }),
     ]).catch(() => {
       setChatError("Não foi possível atualizar seus amigos e pedidos.");
     });
@@ -485,6 +505,7 @@ export function App() {
     onConversationRequestReceived: handleFriendDataChanged,
     onFriendshipCreated: handleFriendDataChanged,
     onConversationCreated: handleFriendDataChanged,
+    onConversationsChanged: handleFriendDataChanged,
   });
 
   const loadCalls = useCallback(async (authToken: string) => {
@@ -946,6 +967,41 @@ export function App() {
     await cancelConversationRequest(token, requestId);
     await refreshFriendData(token);
   }
+
+  async function handleSendFriendRequest(userId: string) {
+    if (!token) return;
+    await sendConversationRequest(token, userId);
+    await refreshFriendData(token);
+    setNotice("Pedido enviado. A conversa abre quando a pessoa aceitar.");
+  }
+
+  async function handleRemoveFriend(friend: User) {
+    if (!token) return;
+    await removeFriend(token, friend.id);
+    await refreshFriendData(token);
+    setNotice(`${friend.name} saiu da sua lista de amigos.`);
+  }
+
+  async function handleRenameGroup(title: string) {
+    if (!token || !selectedConversationId) return;
+    await renameGroup(token, selectedConversationId, title);
+    setConversations((await getConversations(token)).conversations);
+  }
+
+  async function handleAddPeople(participantIds: string[]) {
+    if (!token || !selectedConversationId) return;
+    await addGroupMembers(token, selectedConversationId, participantIds);
+    setConversations((await getConversations(token)).conversations);
+  }
+
+  async function handleLeaveGroup() {
+    if (!token || !selectedConversationId) return;
+    await leaveGroup(token, selectedConversationId);
+    handleBackToList();
+    setConversations((await getConversations(token)).conversations);
+    setNotice("Você saiu do grupo.");
+  }
+
   async function handleCreateGroup(participantIds: string[], title?: string) {
     if (!token) return;
 
@@ -1073,14 +1129,14 @@ export function App() {
       console.error("Falha no envio da mensagem:", caughtError);
       // Marca a mensagem otimista com erro para permitir reenvio
       setMessages((current) =>
-        current.map((m) => (m.id === tempId ? { ...m, isOptimistic: false, sendError: true } : m))
+        current.map((m) => (m.id === tempId ? { ...m, isOptimistic: false, sendError: true, expiresAt: undefined } : m))
       );
       if (messagesCacheRef.current[targetConversationId]) {
         const cached = messagesCacheRef.current[targetConversationId];
         messagesCacheRef.current[targetConversationId] = {
           ...cached,
           messages: cached.messages.map((m) =>
-            m.id === tempId ? { ...m, isOptimistic: false, sendError: true } : m
+            m.id === tempId ? { ...m, isOptimistic: false, sendError: true, expiresAt: undefined } : m
           ),
         };
       }
@@ -1122,7 +1178,7 @@ export function App() {
         console.error("Erro ao reenviar mensagem:", caughtError);
         setMessages((current) =>
           current.map((m) =>
-            m.id === failedMessage.id ? { ...m, isOptimistic: false, sendError: true } : m
+            m.id === failedMessage.id ? { ...m, isOptimistic: false, sendError: true, expiresAt: undefined } : m
           )
         );
       }
@@ -1487,6 +1543,12 @@ export function App() {
     return onlineUserIds.has(otherId);
   }, [selectedConversation, currentUser, onlineUserIds]);
 
+  useEffect(() => {
+    if (!chatError || selectedConversationId) return;
+    const timer = setTimeout(() => setChatError(""), 6000);
+    return () => clearTimeout(timer);
+  }, [chatError, selectedConversationId]);
+
   if (!token || !currentUser) {
     return (
       <AuthScreen
@@ -1506,12 +1568,21 @@ export function App() {
     pdfModalData
   );
 
+  function openFriends() {
+    setActiveTab("friends");
+    if (isMobile) handleBackToList();
+  }
+
   // No celular, sem conversa aberta, o erro do painel ficaria escondido; mostra como aviso.
   const visibleNotice = notice || (isMobile && !selectedConversationId ? chatError : "");
   const dismissNotice = () => {
     setNotice(null);
     if (isMobile && !selectedConversationId) setChatError("");
   };
+
+  const profileId = activeUserProfilePopover?.id;
+  const isProfileFriend = users.some((user) => user.id === profileId);
+  const isProfileRequested = sentRequests.some((item) => item.receiver.id === profileId);
 
   return (
     <main className={`app-shell ${isMobileChatActive ? "has-active-conversation" : "no-active-conversation"}`}>
@@ -1534,9 +1605,21 @@ export function App() {
         onLogout={logout}
         onOpenCreateGroup={() => setIsCreateGroupOpen(true)}
         onOpenSearch={() => openSearch("all")}
-        onOpenNewChat={() => openSearch("users")}
-        pendingRequestCount={receivedRequests.length}
-        onOpenFriendRequests={() => setIsFriendRequestsOpen(true)}
+        onOpenStarred={() => setIsStarredOpen(true)}
+        friendsPanel={{
+          token,
+          friends: users,
+          receivedRequests,
+          sentRequests,
+          onlineUserIds,
+          onSendRequest: handleSendFriendRequest,
+          onAccept: handleAcceptFriendRequest,
+          onReject: handleRejectFriendRequest,
+          onCancel: handleCancelFriendRequest,
+          onOpenChat: handleSelectUser,
+          onOpenProfile: setActiveUserProfilePopover,
+          onRemoveFriend: handleRemoveFriend,
+        }}
         onOpenProfile={() => setIsProfileModalOpen(true)}
         isMicMuted={currentMicMuted}
         isAudioMuted={currentAudioMuted}
@@ -1649,6 +1732,9 @@ export function App() {
           onImageClick={setLightboxImage}
           onPdfClick={(url, fileName) => setPdfModalData({ url, fileName })}
           onUserClick={(user) => setActiveUserProfilePopover(user)}
+          onRenameGroup={handleRenameGroup}
+          onAddPeople={() => setIsAddingPeople(true)}
+          onLeaveGroup={handleLeaveGroup}
           onMessageChange={handleMessageTextChange}
           onSendMessage={handleSendMessage}
           onTypingStart={handleTypingStart}
@@ -1661,17 +1747,29 @@ export function App() {
         />
       )}
 
-      {isFriendRequestsOpen && (
-        <FriendRequestsModal
-          isOpen={isFriendRequestsOpen}
-          receivedRequests={receivedRequests}
-          sentRequests={sentRequests}
-          onClose={() => setIsFriendRequestsOpen(false)}
-          onAccept={handleAcceptFriendRequest}
-          onReject={handleRejectFriendRequest}
-          onCancel={handleCancelFriendRequest}
+      {isStarredOpen && (
+        <StarredMessagesModal
+          token={token}
+          conversations={conversations}
+          currentUserId={currentUser.id}
+          onClose={() => setIsStarredOpen(false)}
+          onSelect={(conversationId, messageId) => {
+            handleSelectConversation(conversationId);
+            jumpToMessage(messageId);
+          }}
         />
       )}
+
+      {isAddingPeople && selectedConversation && (
+        <CreateGroupModal
+          isOpen
+          addingTo={getConversationTitle(selectedConversation, currentUser.id)}
+          users={users.filter((user) => !selectedConversation.members.some((member) => member.user.id === user.id))}
+          onClose={() => setIsAddingPeople(false)}
+          onCreateGroup={handleAddPeople}
+        />
+      )}
+
       {isCreateGroupOpen && (
         <CreateGroupModal
           isOpen={isCreateGroupOpen}
@@ -1729,15 +1827,26 @@ export function App() {
           isOnline={onlineUserIds.has(activeUserProfilePopover.id)}
           isSelf={activeUserProfilePopover.id === currentUser?.id}
           onClose={() => setActiveUserProfilePopover(null)}
-          onSendMessage={() => {
-            handleSelectUser(activeUserProfilePopover.id);
-          }}
-          onStartVoiceCall={() => {
-            handleStartVoiceCallDirect(activeUserProfilePopover.id, activeUserProfilePopover.name);
-          }}
-          onStartVideoCall={() => {
-            handleStartVideoCallDirect(activeUserProfilePopover.id, activeUserProfilePopover.name);
-          }}
+          isRequestSent={isProfileRequested}
+          onAddFriend={
+            isProfileFriend || isProfileRequested
+              ? undefined
+              : () =>
+                  handleSendFriendRequest(activeUserProfilePopover.id).catch((caughtError: Error) =>
+                    setNotice(caughtError.message),
+                  )
+          }
+          onSendMessage={isProfileFriend ? () => handleSelectUser(activeUserProfilePopover.id) : undefined}
+          onStartVoiceCall={
+            isProfileFriend
+              ? () => handleStartVoiceCallDirect(activeUserProfilePopover.id, activeUserProfilePopover.name)
+              : undefined
+          }
+          onStartVideoCall={
+            isProfileFriend
+              ? () => handleStartVideoCallDirect(activeUserProfilePopover.id, activeUserProfilePopover.name)
+              : undefined
+          }
         />
       )}
 
@@ -1758,7 +1867,7 @@ export function App() {
           onOpenProfileSettings={() => {
             setIsProfileModalOpen(true);
           }}
-          onOpenFriendRequests={() => setIsFriendRequestsOpen(true)}
+          onOpenFriends={openFriends}
           onSelectMessage={(conversationId, messageId) => {
             handleSelectConversation(conversationId);
             jumpToMessage(messageId);

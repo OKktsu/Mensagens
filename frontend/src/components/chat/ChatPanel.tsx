@@ -45,6 +45,9 @@ type ChatPanelProps = {
   onImageClick?: (url: string) => void;
   onPdfClick?: (url: string, fileName?: string) => void;
   onUserClick?: (user: import("../../services/api").User) => void;
+  onRenameGroup: (title: string) => Promise<void>;
+  onAddPeople: () => void;
+  onLeaveGroup: () => Promise<void>;
   onMessageChange: (text: string) => void;
   onSendMessage: (event: FormEvent<HTMLFormElement>, ttl?: number) => void;
   onTypingStart?: () => void;
@@ -99,6 +102,9 @@ export function ChatPanel({
   onImageClick,
   onPdfClick,
   onUserClick,
+  onRenameGroup,
+  onAddPeople,
+  onLeaveGroup,
   onMessageChange,
   onSendMessage,
   onTypingStart,
@@ -174,6 +180,7 @@ export function ChatPanel({
           currentUserId={currentUserId}
           recipientLastReadAt={recipientLastReadAt}
           pinnedMessageId={selectedConversation?.pinnedMessageId}
+          typingText={typingText}
           token={token}
           isLoading={isLoadingMessages}
           hasMore={hasMoreMessages}
@@ -236,6 +243,9 @@ export function ChatPanel({
         onPdfClick={onPdfClick}
         onJumpToMessage={handleJumpToMessage}
         onUserClick={onUserClick}
+        onRenameGroup={onRenameGroup}
+        onAddPeople={onAddPeople}
+        onLeaveGroup={onLeaveGroup}
       />
     </div>
   );

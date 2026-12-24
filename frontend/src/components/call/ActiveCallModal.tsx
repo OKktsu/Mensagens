@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { CallControls } from "./CallControls";
 import { Avatar } from "../common/Avatar";
 import type { CallState, CallType } from "../../hooks/useWebRTCCall";
 
@@ -130,8 +131,6 @@ export function ActiveCallModal({
         minWidth: 0,
         minHeight: 0,
         flex: 1,
-        backgroundColor: "#0d0f14",
-        backgroundImage: "radial-gradient(circle at 50% 50%, #171922 0%, #0a0b0f 100%)",
         color: "#e2e8f0",
         display: "flex",
         flexDirection: "column",
@@ -260,10 +259,7 @@ export function ActiveCallModal({
 
               {/* Tag de identificação do transmissor */}
               <div className="pulse-call-video-tag">
-                <span className="material-symbols-outlined text-[16px] text-indigo-400 animate-pulse">
-                  screen_share
-                </span>
-                <span className="font-bold text-white text-xs">{peerName} (Transmissão ao Vivo)</span>
+                <span className="font-bold text-white text-xs">{peerName}</span>
               </div>
 
               {/* Miniatura Picture-in-Picture do usuário local */}
@@ -348,7 +344,7 @@ export function ActiveCallModal({
               </div>
 
               <div className="pulse-call-video-tag">
-                <span className="font-bold text-white text-xs">Sua Câmera (Prévia ao Vivo)</span>
+                <span className="font-bold text-white text-xs">Sua câmera</span>
               </div>
             </div>
           </div>
@@ -360,28 +356,13 @@ export function ActiveCallModal({
               <div className="pulse-call-glow-ring ring-2" />
               
               <div className="pulse-call-speaker-avatar-wrap">
-                {peerAvatarUrl ? (
-                  <img
-                    src={peerAvatarUrl}
-                    alt={peerName}
-                    className="w-full h-full object-cover rounded-full"
-                  />
-                ) : (
-                  <div
-                    className="w-full h-full rounded-full flex items-center justify-center text-4xl font-extrabold text-white select-none shadow-inner"
-                    style={{
-                      background: "linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)",
-                    }}
-                  >
-                    {peerName.trim().slice(0, 1).toUpperCase() || "U"}
-                  </div>
-                )}
+                <Avatar name={peerName} src={peerAvatarUrl} size="large" className="call-face" />
               </div>
             </div>
 
             <div className="pulse-call-speaker-meta">
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">{peerName}</h1>
-              <p className="text-sm text-slate-400 font-mono">@{peerName.toLowerCase().replace(/\s+/g, ".")}</p>
+              <h1>{peerName}</h1>
+              <p role="status">{isCalling ? "Chamando..." : formatDuration(callDuration)}</p>
 
               <div className="pulse-call-eq-container">
                 <span className="eq-bar bar-1" />
@@ -397,38 +378,17 @@ export function ActiveCallModal({
         )}
       </main>
 
-      {/* 2. BARRA DE CONTROLE INFERIOR (APENAS 2 BOTÕES) */}
-      <footer className="pulse-call-footer">
-        <div className="pulse-glass-dock">
-          {onToggleScreenShare && (
-            <button
-              type="button"
-              className={`dock-action-btn screen ${isScreenSharing ? "active-screen" : ""}`}
-              onClick={onToggleScreenShare}
-              title={isScreenSharing ? "Parar Compartilhamento" : "Compartilhar Tela"}
-            >
-              <span className="material-symbols-outlined text-[20px]">
-                {isScreenSharing ? "stop_screen_share" : "screen_share"}
-              </span>
-              <span className="dock-btn-label">
-                {isScreenSharing ? "Compartilhando" : "Compartilhar Tela"}
-              </span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="dock-hangup-btn"
-            onClick={onEndCall}
-            title="Desligar Chamada"
-          >
-            <span className="material-symbols-outlined text-[20px] rotate-[135deg]">
-              call_end
-            </span>
-            <span className="dock-btn-label">Desligar</span>
-          </button>
-        </div>
-      </footer>
+      <CallControls
+        isMuted={isMuted}
+        isVideoOff={isVideoOff}
+        isDeafened={Boolean(isDeafened)}
+        isScreenSharing={Boolean(isScreenSharing)}
+        onToggleMute={onToggleMute}
+        onToggleVideo={onToggleVideo}
+        onToggleDeafen={onToggleDeafen}
+        onToggleScreenShare={onToggleScreenShare}
+        onHangUp={onEndCall}
+      />
 
       {/* OVERLAY DE AVISO DE PERMISSÃO / DISPOSITIVO */}
       {errorMessage && (

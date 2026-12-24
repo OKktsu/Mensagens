@@ -110,6 +110,7 @@ type ServerToClientEvents = {
   "conversation-request:received": () => void;
   "friendship:created": () => void;
   "conversation:created": () => void;
+  "conversations:changed": () => void;
   "call:incoming": (payload: CallIncomingPayload) => void;
   "call:answered": (payload: CallAnsweredPayload) => void;
   "call:ice-candidate": (payload: CallIceCandidatePayload) => void;

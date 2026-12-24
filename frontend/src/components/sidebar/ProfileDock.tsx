@@ -7,6 +7,7 @@ type ProfileDockProps = {
   currentUser: AuthUser;
   onLogout: () => void;
   onOpenProfile: () => void;
+  onOpenStarred: () => void;
   isMicMuted: boolean;
   isAudioMuted: boolean;
   isVideoOff: boolean;
@@ -20,6 +21,7 @@ export function ProfileDock({
   currentUser,
   onLogout,
   onOpenProfile,
+  onOpenStarred,
   isMicMuted,
   isAudioMuted,
   isVideoOff,
@@ -106,6 +108,7 @@ export function ProfileDock({
           onClose={() => setIsMenuOpen(false)}
           items={[
             { id: "profile", icon: "person", label: "Editar perfil", onSelect: onOpenProfile },
+            { id: "starred", icon: "star", label: "Mensagens favoritas", onSelect: onOpenStarred },
             { id: "logout", icon: "logout", label: "Sair da conta", danger: true, onSelect: onLogout },
           ]}
         />
