@@ -192,6 +192,7 @@ export function ActiveCallModal({
                   ref={setRemoteVideoNode}
                   autoPlay
                   playsInline
+                  muted
                   className="pulse-call-video-element screen-share"
                 />
               ) : (
@@ -253,6 +254,7 @@ export function ActiveCallModal({
                 ref={setRemoteVideoNode}
                 autoPlay
                 playsInline
+                muted
                 className="pulse-call-video-element screen-share"
               />
 

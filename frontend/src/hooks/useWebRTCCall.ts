@@ -280,6 +280,7 @@ export function useWebRTCCall(
 
     if (remoteAudioRef.current) {
       remoteAudioRef.current.srcObject = null;
+      remoteAudioRef.current.muted = false;
     }
 
     iceCandidatesQueueRef.current = [];
@@ -355,7 +356,7 @@ export function useWebRTCCall(
         pc.ontrack = (event) => {
           if (event.streams[0]) {
             setRemoteStream(event.streams[0]);
-            if (remoteAudioRef.current && callType === "audio") {
+            if (remoteAudioRef.current) {
               remoteAudioRef.current.srcObject = event.streams[0];
               remoteAudioRef.current.play().catch(() => {});
             }
@@ -440,7 +441,7 @@ export function useWebRTCCall(
       pc.ontrack = (event) => {
         if (event.streams[0]) {
           setRemoteStream(event.streams[0]);
-          if (remoteAudioRef.current && callType === "audio") {
+          if (remoteAudioRef.current) {
             remoteAudioRef.current.srcObject = event.streams[0];
             remoteAudioRef.current.play().catch(() => {});
           }

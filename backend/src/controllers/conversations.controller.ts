@@ -6,6 +6,7 @@ import {
   listConversations,
   markConversationAsRead,
 } from "../services/conversations.service.js";
+import { emitConversationCreated } from "../realtime/socket.js";
 import { AppError } from "../utils/app-error.js";
 
 function getAuthenticatedUserId(request: Request) {
@@ -52,6 +53,8 @@ export async function create(request: Request, response: Response) {
       participantIds.map(String),
       typeof title === "string" ? title : undefined,
     );
+
+    emitConversationCreated(participantIds.map(String));
 
     return response.status(201).json({
       conversation,

@@ -116,15 +116,15 @@ export function FriendRequestsModal({
             <div className="friend-requests-list custom-scrollbar">
               {receivedRequests.map((request) => (
                 <div className="friend-req-card" key={request.id}>
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="friend-req-person">
                     <Avatar name={request.sender.name} src={request.sender.avatarUrl} size="medium" />
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-bold text-sm text-slate-100 truncate">{request.sender.name}</span>
-                      <span className="text-xs text-slate-400 truncate">{request.sender.email}</span>
+                    <div className="friend-req-info">
+                      <span className="friend-req-name">{request.sender.name}</span>
+                      <span className="friend-req-email">{request.sender.email}</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="friend-req-actions">
                     <button
                       className="friend-req-btn accept"
                       type="button"
@@ -168,16 +168,16 @@ export function FriendRequestsModal({
             <div className="friend-requests-list custom-scrollbar">
               {sentRequests.map((request) => (
                 <div className="friend-req-card" key={request.id}>
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="friend-req-person">
                     <Avatar name={request.receiver.name} src={request.receiver.avatarUrl} size="medium" />
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-bold text-sm text-slate-100 truncate">{request.receiver.name}</span>
-                      <span className="text-xs text-slate-400 truncate">{request.receiver.email}</span>
+                    <div className="friend-req-info">
+                      <span className="friend-req-name">{request.receiver.name}</span>
+                      <span className="friend-req-email">{request.receiver.email}</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] font-medium text-slate-400 bg-slate-800/80 px-2 py-1 rounded-md border border-slate-700/60 hidden sm:inline-block">
+                  <div className="friend-req-actions">
+                    <span className="friend-req-status">
                       Pendente
                     </span>
                     <button
@@ -209,7 +209,7 @@ export function FriendRequestsModal({
           )}
 
           {error && (
-            <div className="p-3 mt-3 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-2 text-rose-400 text-xs font-semibold">
+            <div className="friend-req-error">
               <span className="material-symbols-outlined text-[16px]">error</span>
               <span>{error}</span>
             </div>

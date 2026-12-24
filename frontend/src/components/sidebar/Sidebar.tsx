@@ -27,6 +27,8 @@ type SidebarProps = {
   onLogout: () => void;
   onOpenCreateGroup: () => void;
   onOpenSearch?: () => void;
+  pendingRequestCount?: number;
+  onOpenFriendRequests?: () => void;
   onOpenProfile?: () => void;
   onOpenSettings?: () => void;
   isMicMuted?: boolean;
@@ -59,6 +61,8 @@ export function Sidebar({
   onLogout,
   onOpenCreateGroup,
   onOpenSearch,
+  pendingRequestCount = 0,
+  onOpenFriendRequests,
   onOpenProfile,
   onOpenSettings,
   isMicMuted,
@@ -98,6 +102,14 @@ export function Sidebar({
         dmCount={dmCount}
         squadCount={squadCount}
       />
+
+      {pendingRequestCount > 0 && (
+        <button type="button" className="sidebar-requests-notice" onClick={onOpenFriendRequests}>
+          <span className="material-symbols-outlined">person_add</span>
+          <span>{pendingRequestCount === 1 ? "1 pedido de amizade" : `${pendingRequestCount} pedidos de amizade`}</span>
+          <span className="sidebar-requests-notice-action">Ver</span>
+        </button>
+      )}
 
       {/* Busca de Pessoas (se houver texto de busca ativo) */}
       {userSearchText.trim() && (
